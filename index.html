@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FireBingo</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      padding: 16px;
+      background: #111318;
+      color: #ffffff;
+    }
+    .card {
+      background: #1c2029;
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 12px;
+    }
+    .nav {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    button {
+      flex: 1;
+      padding: 10px;
+      border: none;
+      border-radius: 8px;
+      background: #2b5278;
+      color: #fff;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    button.active {
+      background: #1d9bf0;
+    }
+    .hidden {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <h2>FireBingo</h2>
+  <p id="player-greeting">Loading player...</p>
+
+  <div class="nav">
+    <button id="btn-home" class="active" onclick="showTab('home')">Home</button>
+    <button id="btn-wallet" onclick="showTab('wallet')">Wallet</button>
+    <button id="btn-profile" onclick="showTab('profile')">Profile</button>
+  </div>
+
+  <div id="tab-home" class="card">
+    <h3>Game Lobby</h3>
+    <p>Stakes: 10 / 30 / 50 / 100 ETB</p>
+    <p>Winner Pool: 75% | House Cut: 25%</p>
+  </div>
+
+  <div id="tab-wallet" class="card hidden">
+    <h3>Wallet</h3>
+    <p>Withdrawable Balance: 0 ETB</p>
+    <p>Non-Withdrawable Balance: 0 ETB</p>
+  </div>
+
+  <div id="tab-profile" class="card hidden">
+    <h3>Player Profile</h3>
+    <p id="profile-details">Telegram ID: -</p>
+  </div>
+
+  <script>
+    const tg = window.Telegram.WebApp;
+    tg.ready();
+    tg.expand();
+
+    const user = tg.initDataUnsafe?.user;
+    if (user) {
+      document.getElementById("player-greeting").textContent =
+        `Welcome, ${user.first_name}!`;
+      document.getElementById("profile-details").textContent =
+        `Name: ${user.first_name} ${user.last_name || ""} | ID: ${user.id}`;
+    } else {
+      document.getElementById("player-greeting").textContent =
+        "Welcome, Player!";
+    }
+
+    function showTab(tabName) {
+      for (const name of ["home", "wallet", "profile"]) {
+        document.getElementById(`tab-${name}`).classList.toggle("hidden", name !== tabName);
+        document.getElementById(`btn-${name}`).classList.toggle("active", name === tabName);
+      }
+    }
+  </script>
+</body>
+</html>
