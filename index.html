@@ -259,13 +259,18 @@
     <div class="card" id="stakes-screen">
       <strong>Select Stake</strong>
       <div class="sub" style="margin:4px 0 10px;">Tap Play on 10 ETB</div>
-      <div id="stakes-list"></div>
+      <div id="stakes-list">
+        <div class="stake-row">
+          <strong>10 ETB</strong>
+          <button type="button" class="btn sm play-btn" data-stake="10">Play</button>
+        </div>
+      </div>
     </div>
 
     <div class="card" id="cartel-screen" style="display:none;">
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-        <strong id="cartel-stake-title">Stake</strong>
-        <button class="btn sm sec" id="back-to-stakes">Stakes</button>
+        <strong id="cartel-stake-title">10 ETB — Choose Cartel</strong>
+        <button type="button" class="btn sm sec" id="back-to-stakes">Stakes</button>
       </div>
 
       <div class="countdown-banner">
@@ -273,7 +278,7 @@
           <div class="sub" id="players-joined-label" style="margin:0;">Verified players: 0 / 2 minimum</div>
           <div class="countdown-val" id="countdown-display">Waiting for 2 verified (50s)</div>
         </div>
-        <button class="btn sm sec" id="reset-round-btn" title="Start fresh round">New Round</button>
+        <button type="button" class="btn sm sec" id="reset-round-btn" title="Start fresh round">New Round</button>
       </div>
 
       <div class="cartel-picker-grid" id="cartel-picker"></div>
@@ -281,7 +286,7 @@
       <div id="only-chosen-cartel" style="display:none;">
         <div class="chosen-strip">
           <strong id="chosen-cartel-label">Cartel #1</strong>
-          <button class="btn sm green" id="go-to-room-btn">verify the cartels and go to the bot</button>
+          <button type="button" class="btn sm green" id="go-to-room-btn">verify the cartels and go to the bot</button>
         </div>
         <div class="grid-5" id="chosen-only-grid"></div>
       </div>
@@ -291,10 +296,10 @@
     <div class="card" id="room-screen" style="display:none;">
       <div class="room-top">
         <div>
-          <strong id="room-header">Room</strong>
+          <strong id="room-header">10 ETB Room</strong>
           <div class="sub" style="margin:2px 0 0;">Shared lucky numbers call automatically</div>
         </div>
-        <button class="btn sm sec" id="exit-room-btn">Lobby</button>
+        <button type="button" class="btn sm sec" id="exit-room-btn">Lobby</button>
       </div>
 
       <div class="room-timer-bar" id="room-countdown-bar">Waiting for 2+ verified players (50s)</div>
@@ -325,25 +330,25 @@
     <div class="card">
       <strong>Wallet</strong>
       <div class="two" style="margin-top:10px;">
-        <button class="btn green" id="open-dep">Deposit</button>
-        <button class="btn" id="open-wit">Withdraw</button>
+        <button type="button" class="btn green" id="open-dep">Deposit</button>
+        <button type="button" class="btn" id="open-wit">Withdraw</button>
       </div>
 
       <div id="dep-area" style="display:none; margin-top:12px;">
         <div class="sub" style="margin-bottom:6px;">Choose deposit method:</div>
         <div class="two">
-          <button class="btn sec dep-pick" data-m="telebirr">Telebirr</button>
-          <button class="btn sec dep-pick" data-m="cbe">CBE Bank</button>
+          <button type="button" class="btn sec dep-pick" data-m="telebirr">Telebirr</button>
+          <button type="button" class="btn sec dep-pick" data-m="cbe">CBE Bank</button>
         </div>
 
         <div class="acct-card" id="dep-acct-card" style="display:none;">
           <div class="copy-line">
             <strong id="dep-acc-num"></strong>
-            <button class="btn sm" id="copy-acc-btn">Copy</button>
+            <button type="button" class="btn sm" id="copy-acc-btn">Copy</button>
           </div>
           <div id="dep-acc-name" style="font-size:13px; margin-bottom:10px;"></div>
           <textarea id="dep-sms" rows="3" placeholder="Paste payment confirmation text here..."></textarea>
-          <button class="btn green" id="send-dep-btn" style="width:100%; margin-top:8px;">Send Deposit Request</button>
+          <button type="button" class="btn green" id="send-dep-btn" style="width:100%; margin-top:8px;">Send Deposit Request</button>
           <div class="status" id="dep-msg"></div>
         </div>
       </div>
@@ -351,13 +356,13 @@
       <div id="wit-area" style="display:none; margin-top:12px;">
         <div class="sub" style="margin-bottom:6px;">Choose withdraw method:</div>
         <div class="two">
-          <button class="btn sec wit-pick" data-m="Telebirr">Telebirr</button>
-          <button class="btn sec wit-pick" data-m="CBE Bank">CBE Bank</button>
+          <button type="button" class="btn sec wit-pick" data-m="Telebirr">Telebirr</button>
+          <button type="button" class="btn sec wit-pick" data-m="CBE Bank">CBE Bank</button>
         </div>
         <div class="acct-card" id="wit-form" style="display:none;">
           <input id="wit-amt" type="number" placeholder="Amount (ETB)" style="margin-bottom:8px;" />
           <input id="wit-dest" type="text" placeholder="Account / Phone number" style="margin-bottom:8px;" />
-          <button class="btn" id="send-wit-btn" style="width:100%;">Send Withdraw Request</button>
+          <button type="button" class="btn" id="send-wit-btn" style="width:100%;">Send Withdraw Request</button>
           <div class="status" id="wit-msg"></div>
         </div>
       </div>
@@ -372,7 +377,7 @@
       <div id="pr-user" class="sub" style="margin:2px 0;">Username: -</div>
       <div id="pr-id" class="sub" style="margin:2px 0;">ID: -</div>
       <div id="pr-phone" class="sub" style="margin:4px 0 8px;">Phone: Not shared</div>
-      <button class="btn sec" id="pr-phone-btn">Share Phone Number</button>
+      <button type="button" class="btn sec" id="pr-phone-btn">Share Phone Number</button>
       <div class="status" id="pr-phone-msg"></div>
     </div>
 
@@ -380,115 +385,492 @@
       <strong>Invite &amp; Earn</strong>
       <div style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap;">
         <input id="pr-inv-box" type="text" readonly style="flex:1; min-width:170px; font-size:12px;" />
-        <button class="btn" id="pr-copy-btn">Copy</button>
-        <button class="btn green" id="pr-share-btn">Share</button>
+        <button type="button" class="btn" id="pr-copy-btn">Copy</button>
+        <button type="button" class="btn green" id="pr-share-btn">Share</button>
       </div>
       <div class="status" id="pr-inv-msg"></div>
     </div>
   </div>
 
   <script>
-    const FIREBASE_DB_URL = "https://firebingo-cef9a-default-rtdb.firebaseio.com";
-
-    const tg = window.Telegram?.WebApp;
-    if (tg) {
-      tg.ready();
-      tg.expand();
-    }
-
-    const u = tg?.initDataUnsafe?.user;
-    const firstName = u?.first_name || "Player";
-    const username = u?.username ? "@" + u.username : "No username";
-    const fallbackId = localStorage.getItem("fb_device_uid") || ("dev_" + Math.random().toString(36).slice(2, 10));
-    localStorage.setItem("fb_device_uid", fallbackId);
-    const userId = String(u?.id || fallbackId);
-
-    document.getElementById("greet").textContent = "Welcome, " + firstName + "!";
-    document.getElementById("pr-name").textContent = "Name: " + firstName;
-    document.getElementById("pr-user").textContent = "Username: " + username;
-    document.getElementById("pr-id").textContent = "ID: " + userId;
-
-    document.querySelectorAll(".tab-btn").forEach(btn => {
-      btn.onclick = () => {
-        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
-        document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
-        btn.classList.add("active");
-        document.getElementById(btn.dataset.tab).classList.add("active");
-      };
-    });
-
-    // Only 10 ETB stake enabled for now
-    const BACKUP_STAKES = [10];
-    const MIN_VERIFIED_PLAYERS = 2;
-    const COUNTDOWN_SECONDS = 50;
-    const CALL_INTERVAL_MS = 3000;
-
-    function buildSharedCallOrder(seedVal) {
-      const arr = Array.from({ length: 75 }, (_, i) => i + 1);
-      let s = seedVal || 123456;
-      for (let i = arr.length - 1; i > 0; i--) {
-        s = (s * 1664525 + 1013904223) % 4294967296;
-        const j = s % (i + 1);
-        [arr[i], arr[j]] = [arr[j], arr[i]];
+    try {
+      const FIREBASE_DB_URL = "https://firebingo-cef9a-default-rtdb.firebaseio.com";
+      const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+      if (tg) {
+        if (typeof tg.ready === "function") tg.ready();
+        if (typeof tg.expand === "function") tg.expand();
       }
-      return arr;
-    }
 
-    let selectedStake = null;
-    let currentRoomData = null;
-    let pollInterval = null;
-    let uiTickInterval = null;
-    let selectedDepMethod = "telebirr";
-    let selectedWitMethod = "Telebirr";
+      const u = tg && tg.initDataUnsafe && tg.initDataUnsafe.user ? tg.initDataUnsafe.user : null;
+      const firstName = (u && u.first_name) || "Player";
+      const username = u && u.username ? "@" + u.username : "No username";
 
-    function defaultRoom(stakeVal) {
-      return {
-        stake: stakeVal,
-        seed: stakeVal * 7919 + 42,
-        picks: {},
-        verified: {},
-        countdownEnd: null
-      };
-    }
-
-    function localStorageKey(stakeVal) {
-      return "firebingo_shared_room_" + stakeVal;
-    }
-
-    async function readRoom(stakeVal) {
+      let fallbackId = "dev_guest";
       try {
-        const res = await fetch(`${FIREBASE_DB_URL}/rooms/${stakeVal}.json`, { cache: "no-store" });
-        if (res.ok) {
-          const data = await res.json();
-          const merged = Object.assign(defaultRoom(stakeVal), data || {});
-          localStorage.setItem(localStorageKey(stakeVal), JSON.stringify(merged));
-          return merged;
-        }
+        fallbackId = localStorage.getItem("fb_device_uid") || ("dev_" + Math.random().toString(36).slice(2, 10));
+        localStorage.setItem("fb_device_uid", fallbackId);
       } catch (e) {}
-      const raw = localStorage.getItem(localStorageKey(stakeVal));
-      return Object.assign(defaultRoom(stakeVal), raw ? JSON.parse(raw) : {});
-    }
+      const userId = String((u && u.id) || fallbackId);
 
-    async function writeRoom(stakeVal, roomObj) {
-      localStorage.setItem(localStorageKey(stakeVal), JSON.stringify(roomObj));
-      currentRoomData = roomObj;
-      try {
-        await fetch(`${FIREBASE_DB_URL}/rooms/${stakeVal}.json`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(roomObj)
+      document.getElementById("greet").textContent = "Welcome, " + firstName + "!";
+      document.getElementById("pr-name").textContent = "Name: " + firstName;
+      document.getElementById("pr-user").textContent = "Username: " + username;
+      document.getElementById("pr-id").textContent = "ID: " + userId;
+
+      document.querySelectorAll(".tab-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+          document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+          btn.classList.add("active");
+          const targetPanel = document.getElementById(btn.dataset.tab);
+          if (targetPanel) targetPanel.classList.add("active");
         });
-      } catch (e) {}
-    }
+      });
 
-    function getCartelGrid(cartelNum, stakeVal) {
-      const ranges = [[1,15],[16,30],[31,45],[46,60],[61,75]];
-      const grid = Array(25).fill(null);
-      let seed = cartelNum * 9973 + stakeVal * 211;
-      const rand = () => {
-        seed = (seed * 1664525 + 1013904223) % 4294967296;
-        return seed / 4294967296;
-      };
-      for (let c = 0; c < 5; c++) {
-        const [min, max] = ranges[c];
-        const pool = [];
+      const ACTIVE_STAKE = 10;
+      const MIN_VERIFIED_PLAYERS = 2;
+      const COUNTDOWN_SECONDS = 50;
+      const CALL_INTERVAL_MS = 3000;
+
+      function buildSharedCallOrder(seedVal) {
+        const arr = Array.from({ length: 75 }, (_, i) => i + 1);
+        let s = seedVal || 123456;
+        for (let i = arr.length - 1; i > 0; i--) {
+          s = (s * 1664525 + 1013904223) % 4294967296;
+          const j = s % (i + 1);
+          [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr;
+      }
+
+      let selectedStake = null;
+      let currentRoomData = null;
+      let pollInterval = null;
+      let uiTickInterval = null;
+      let selectedDepMethod = "telebirr";
+      let selectedWitMethod = "Telebirr";
+
+      function defaultRoom(stakeVal) {
+        return {
+          stake: stakeVal,
+          seed: stakeVal * 7919 + 42,
+          picks: {},
+          verified: {},
+          countdownEnd: null
+        };
+      }
+
+      function localStorageKey(stakeVal) {
+        return "firebingo_shared_room_" + stakeVal;
+      }
+
+      async function readRoom(stakeVal) {
+        try {
+          const res = await fetch(`${FIREBASE_DB_URL}/rooms/${stakeVal}.json`, { cache: "no-store" });
+          if (res.ok) {
+            const data = await res.json();
+            const merged = Object.assign(defaultRoom(stakeVal), data || {});
+            try { localStorage.setItem(localStorageKey(stakeVal), JSON.stringify(merged)); } catch (e) {}
+            return merged;
+          }
+        } catch (e) {}
+        try {
+          const raw = localStorage.getItem(localStorageKey(stakeVal));
+          return Object.assign(defaultRoom(stakeVal), raw ? JSON.parse(raw) : {});
+        } catch (e) {
+          return defaultRoom(stakeVal);
+        }
+      }
+
+      async function writeRoom(stakeVal, roomObj) {
+        try { localStorage.setItem(localStorageKey(stakeVal), JSON.stringify(roomObj)); } catch (e) {}
+        currentRoomData = roomObj;
+        try {
+          await fetch(`${FIREBASE_DB_URL}/rooms/${stakeVal}.json`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(roomObj)
+          });
+        } catch (e) {}
+      }
+
+      function getCartelGrid(cartelNum, stakeVal) {
+        const ranges = [[1,15],[16,30],[31,45],[46,60],[61,75]];
+        const grid = Array(25).fill(null);
+        let seed = cartelNum * 9973 + stakeVal * 211;
+        const rand = () => {
+          seed = (seed * 1664525 + 1013904223) % 4294967296;
+          return seed / 4294967296;
+        };
+        for (let c = 0; c < 5; c++) {
+          const [min, max] = ranges[c];
+          const pool = [];
+          for (let n = min; n <= max; n++) pool.push(n);
+          for (let i = pool.length - 1; i > 0; i--) {
+            const j = Math.floor(rand() * (i + 1));
+            [pool[i], pool[j]] = [pool[j], pool[i]];
+          }
+          for (let r = 0; r < 5; r++) {
+            const idx = r * 5 + c;
+            grid[idx] = idx === 12 ? "FREE" : pool[r];
+          }
+        }
+        return grid;
+      }
+
+      function getCartelCountForStake(stakeVal) {
+        return stakeVal === 100 ? 200 : 300;
+      }
+
+      function computeLiveRoundStatus(room) {
+        const verifiedCount = Object.keys(room.verified || {}).length;
+        const now = Date.now();
+
+        if (!room.countdownEnd || verifiedCount < MIN_VERIFIED_PLAYERS) {
+          return {
+            verifiedCount,
+            phase: "waiting",
+            secondsLeft: COUNTDOWN_SECONDS,
+            calledList: [],
+            currentCall: null
+          };
+        }
+
+        const msRemaining = room.countdownEnd - now;
+        if (msRemaining > 0) {
+          return {
+            verifiedCount,
+            phase: "countdown",
+            secondsLeft: Math.ceil(msRemaining / 1000),
+            calledList: [],
+            currentCall: null
+          };
+        }
+
+        const elapsedAfterZero = now - room.countdownEnd;
+        const order = buildSharedCallOrder(room.seed);
+        const countCalled = Math.min(75, Math.floor(elapsedAfterZero / CALL_INTERVAL_MS) + 1);
+        const calledList = order.slice(0, countCalled);
+        return {
+          verifiedCount,
+          phase: "live",
+          secondsLeft: 0,
+          calledList,
+          currentCall: calledList[calledList.length - 1]
+        };
+      }
+
+      function renderAllFromRoom(room) {
+        if (!room || selectedStake !== room.stake) return;
+        const picks = room.picks || {};
+        const myCartel = picks[userId] || null;
+        const takenByOthers = new Set();
+        Object.entries(picks).forEach(([pid, cNum]) => {
+          if (pid !== userId && cNum) takenByOthers.add(Number(cNum));
+        });
+
+        const status = computeLiveRoundStatus(room);
+
+        const joinedEl = document.getElementById("players-joined-label");
+        const dispEl = document.getElementById("countdown-display");
+        const roomBarEl = document.getElementById("room-countdown-bar");
+
+        joinedEl.textContent = `Verified players: ${status.verifiedCount} / ${MIN_VERIFIED_PLAYERS} minimum`;
+
+        if (status.phase === "waiting") {
+          dispEl.textContent = "Waiting for 2 verified (50s)";
+          roomBarEl.textContent = "Waiting for 2+ verified players (50s)";
+        } else if (status.phase === "countdown") {
+          dispEl.textContent = `${status.secondsLeft}s`;
+          roomBarEl.textContent = `Round starts in: ${status.secondsLeft}s`;
+        } else {
+          dispEl.textContent = "LIVE CALLING";
+          roomBarEl.textContent = "Round Live — Same Lucky Numbers Calling on All Devices";
+          if (room.verified && room.verified[userId] && document.getElementById("cartel-screen").style.display !== "none") {
+            document.getElementById("cartel-screen").style.display = "none";
+            document.getElementById("room-screen").style.display = "block";
+            document.getElementById("room-header").textContent = `${selectedStake} ETB Room`;
+          }
+        }
+
+        const picker = document.getElementById("cartel-picker");
+        picker.innerHTML = "";
+        const maxCartels = getCartelCountForStake(selectedStake);
+        for (let i = 1; i <= maxCartels; i++) {
+          const isMine = myCartel === i;
+          const isTaken = takenByOthers.has(i);
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "c-btn" + (isMine ? " white-chosen" : "") + (isTaken ? " white-taken" : "");
+          btn.textContent = isTaken ? `#${i} Taken` : `#${i}`;
+          btn.disabled = isTaken;
+          btn.addEventListener("click", () => handlePickCartel(i));
+          picker.appendChild(btn);
+        }
+
+        if (myCartel) {
+          document.getElementById("only-chosen-cartel").style.display = "block";
+          document.getElementById("chosen-cartel-label").textContent =
+            room.verified && room.verified[userId] ? `Cartel #${myCartel} (Verified)` : `Cartel #${myCartel}`;
+          const nums = getCartelGrid(myCartel, selectedStake);
+          const gridEl = document.getElementById("chosen-only-grid");
+          gridEl.innerHTML = "";
+          nums.forEach(n => {
+            const cell = document.createElement("div");
+            cell.className = "sq";
+            cell.textContent = n;
+            gridEl.appendChild(cell);
+          });
+        } else {
+          document.getElementById("only-chosen-cartel").style.display = "none";
+        }
+
+        const calledSet = new Set(status.calledList);
+        document.getElementById("current-call-box").textContent = status.currentCall || "-";
+
+        const b75 = document.getElementById("board-1-75");
+        b75.innerHTML = "";
+        for (let n = 1; n <= 75; n++) {
+          const cell = document.createElement("div");
+          cell.className = "n75" + (calledSet.has(n) ? " called" : "");
+          cell.textContent = n;
+          b75.appendChild(cell);
+        }
+
+        const cartelPanel = document.getElementById("room-cartel-panel");
+        const cGrid = document.getElementById("my-room-cartel-grid");
+        cGrid.innerHTML = "";
+        if (myCartel) {
+          cartelPanel.style.display = "block";
+          document.getElementById("my-room-cartel-title").textContent = `Your Cartel #${myCartel}`;
+          getCartelGrid(myCartel, selectedStake).forEach(v => {
+            const isMarked = v === "FREE" || calledSet.has(v);
+            const sq = document.createElement("div");
+            sq.className = "sq" + (isMarked ? " marked" : "");
+            sq.textContent = v;
+            cGrid.appendChild(sq);
+          });
+        } else {
+          cartelPanel.style.display = "none";
+        }
+      }
+
+      async function handlePickCartel(cartelNum) {
+        const room = await readRoom(selectedStake);
+        const takenByOther = Object.entries(room.picks || {}).some(
+          ([pid, c]) => pid !== userId && Number(c) === cartelNum
+        );
+        if (takenByOther) {
+          document.getElementById("cartel-status").textContent = `Cartel #${cartelNum} is already chosen by another player.`;
+          renderAllFromRoom(room);
+          return;
+        }
+        room.picks = room.picks || {};
+        room.picks[userId] = cartelNum;
+        await writeRoom(selectedStake, room);
+        document.getElementById("cartel-status").textContent = `Cartel #${cartelNum} marked white for everyone! Tap "verify the cartels and go to the bot" to lock in.`;
+        renderAllFromRoom(room);
+      }
+
+      async function syncRoomNow() {
+        if (!selectedStake) return;
+        const room = await readRoom(selectedStake);
+        currentRoomData = room;
+        renderAllFromRoom(room);
+      }
+
+      function startSyncLoops() {
+        stopSyncLoops();
+        syncRoomNow();
+        pollInterval = setInterval(syncRoomNow, 1500);
+        uiTickInterval = setInterval(() => {
+          if (currentRoomData) renderAllFromRoom(currentRoomData);
+        }, 1000);
+      }
+
+      function stopSyncLoops() {
+        if (pollInterval) clearInterval(pollInterval);
+        if (uiTickInterval) clearInterval(uiTickInterval);
+        pollInterval = null;
+        uiTickInterval = null;
+      }
+
+      document.querySelectorAll(".play-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          selectedStake = Number(btn.dataset.stake || ACTIVE_STAKE);
+          document.getElementById("stakes-screen").style.display = "none";
+          document.getElementById("room-screen").style.display = "none";
+          document.getElementById("cartel-screen").style.display = "block";
+          document.getElementById("cartel-stake-title").textContent = `${selectedStake} ETB — Choose Cartel`;
+          document.getElementById("cartel-status").textContent = "";
+          startSyncLoops();
+        });
+      });
+
+      document.getElementById("back-to-stakes").addEventListener("click", () => {
+        stopSyncLoops();
+        selectedStake = null;
+        document.getElementById("cartel-screen").style.display = "none";
+        document.getElementById("room-screen").style.display = "none";
+        document.getElementById("stakes-screen").style.display = "block";
+      });
+
+      document.getElementById("reset-round-btn").addEventListener("click", async () => {
+        if (!selectedStake) return;
+        const fresh = defaultRoom(selectedStake);
+        fresh.seed = Math.floor(Math.random() * 900000) + 100000;
+        await writeRoom(selectedStake, fresh);
+        document.getElementById("cartel-status").textContent = "Started a fresh round.";
+        renderAllFromRoom(fresh);
+      });
+
+      document.getElementById("exit-room-btn").addEventListener("click", () => {
+        document.getElementById("room-screen").style.display = "none";
+        document.getElementById("cartel-screen").style.display = "block";
+      });
+
+      document.getElementById("go-to-room-btn").addEventListener("click", async () => {
+        const room = await readRoom(selectedStake);
+        const myCartel = room.picks && room.picks[userId];
+        if (!myCartel) {
+          document.getElementById("cartel-status").textContent = "Choose a cartel first.";
+          return;
+        }
+        room.verified = room.verified || {};
+        room.verified[userId] = true;
+
+        const verifiedCount = Object.keys(room.verified).length;
+        if (verifiedCount >= MIN_VERIFIED_PLAYERS && !room.countdownEnd) {
+          room.countdownEnd = Date.now() + COUNTDOWN_SECONDS * 1000;
+        }
+
+        await writeRoom(selectedStake, room);
+        document.getElementById("cartel-status").textContent = `Cartel #${myCartel} verified! Waiting for round start...`;
+        renderAllFromRoom(room);
+
+        if (tg && typeof tg.sendData === "function") {
+          try {
+            tg.sendData(JSON.stringify({
+              type: "verify_cartel_and_go_bot",
+              stake: selectedStake,
+              cartel: myCartel,
+              userId: userId
+            }));
+          } catch (e) {}
+        }
+      });
+
+      document.getElementById("open-dep").addEventListener("click", () => {
+        document.getElementById("dep-area").style.display = "block";
+        document.getElementById("wit-area").style.display = "none";
+      });
+
+      document.getElementById("open-wit").addEventListener("click", () => {
+        document.getElementById("wit-area").style.display = "block";
+        document.getElementById("dep-area").style.display = "none";
+      });
+
+      document.querySelectorAll(".dep-pick").forEach(btn => {
+        btn.addEventListener("click", () => {
+          selectedDepMethod = btn.dataset.m;
+          document.getElementById("dep-acct-card").style.display = "block";
+          if (selectedDepMethod === "telebirr") {
+            document.getElementById("dep-acc-num").textContent = "0953431916";
+            document.getElementById("dep-acc-name").textContent = "Telebirr — Serkalem Araya (Min 50 ETB)";
+          } else {
+            document.getElementById("dep-acc-num").textContent = "1000127511447";
+            document.getElementById("dep-acc-name").textContent = "CBE Bank — Serkalem Araya (Min 50 ETB)";
+          }
+        });
+      });
+
+      document.getElementById("copy-acc-btn").addEventListener("click", () => {
+        const acc = document.getElementById("dep-acc-num").textContent;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(acc).catch(() => {});
+        }
+        document.getElementById("dep-msg").textContent = "Copied account number!";
+      });
+
+      document.getElementById("send-dep-btn").addEventListener("click", () => {
+        const sms = document.getElementById("dep-sms").value.trim();
+        if (!sms) {
+          document.getElementById("dep-msg").innerHTML = '<span class="err">Please paste payment confirmation text first.</span>';
+          return;
+        }
+        if (tg && typeof tg.sendData === "function") {
+          try {
+            tg.sendData(JSON.stringify({
+              type: "deposit_sms",
+              method: selectedDepMethod,
+              sms: sms
+            }));
+          } catch (e) {}
+        }
+        document.getElementById("dep-msg").textContent = "Deposit info sent!";
+        document.getElementById("dep-sms").value = "";
+      });
+
+      document.querySelectorAll(".wit-pick").forEach(btn => {
+        btn.addEventListener("click", () => {
+          selectedWitMethod = btn.dataset.m;
+          document.getElementById("wit-form").style.display = "block";
+        });
+      });
+
+      document.getElementById("send-wit-btn").addEventListener("click", () => {
+        const amt = document.getElementById("wit-amt").value.trim();
+        const dest = document.getElementById("wit-dest").value.trim();
+        if (!amt || !dest) {
+          document.getElementById("wit-msg").innerHTML = '<span class="err">Enter both amount and account/phone.</span>';
+          return;
+        }
+        if (tg && typeof tg.sendData === "function") {
+          try {
+            tg.sendData(JSON.stringify({
+              type: "withdraw_request",
+              method: selectedWitMethod,
+              amount: amt,
+              details: dest
+            }));
+          } catch (e) {}
+        }
+        document.getElementById("wit-msg").textContent = "Withdraw request sent!";
+      });
+
+      const inviteUrl = `https://t.me/firebingoobot?start=ref_${userId}`;
+      document.getElementById("pr-inv-box").value = inviteUrl;
+
+      document.getElementById("pr-copy-btn").addEventListener("click", () => {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(inviteUrl).catch(() => {});
+        }
+        document.getElementById("pr-inv-msg").textContent = "Invite link copied!";
+      });
+
+      document.getElementById("pr-share-btn").addEventListener("click", () => {
+        const shareText = `Join FireBingo and play: ${inviteUrl}`;
+        if (tg && typeof tg.openTelegramLink === "function") {
+          tg.openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(inviteUrl)}&text=${encodeURIComponent("Join FireBingo and play!")}`);
+        } else if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(shareText).catch(() => {});
+          document.getElementById("pr-inv-msg").textContent = "Invite link copied to share!";
+        }
+      });
+
+      document.getElementById("pr-phone-btn").addEventListener("click", () => {
+        if (tg && typeof tg.requestContact === "function") {
+          tg.requestContact();
+        } else {
+          document.getElementById("pr-phone-msg").textContent = "Share your phone number in the bot chat.";
+        }
+      });
+    } catch (err) {
+      document.body.insertAdjacentHTML(
+        "beforeend",
+        '<div style="color:#fca5a5;padding:12px;font-size:12px;">App script error: ' + (err && err.message ? err.message : err) + "</div>"
+      );
+    }
+  </script>
+</body>
+</html>
