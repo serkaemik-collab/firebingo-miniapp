@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>FireBingo</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
@@ -16,13 +16,19 @@
       --green: #16a34a;
       --border: rgba(255,255,255,0.1);
     }
-    * { box-sizing: border-box; }
-    body {
+    * {
+      box-sizing: border-box;
+      touch-action: manipulation;
+    }
+    html, body {
       margin: 0;
       padding: 14px;
       font-family: system-ui, -apple-system, sans-serif;
       background: var(--bg);
       color: var(--text);
+      pointer-events: auto;
+      position: relative;
+      z-index: 1;
     }
     h1 { margin: 0 0 4px; font-size: 22px; }
     .sub { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
@@ -31,18 +37,22 @@
       grid-template-columns: repeat(3, 1fr);
       gap: 8px;
       margin-bottom: 14px;
+      position: relative;
+      z-index: 5;
     }
     .tab-btn {
-      padding: 10px;
+      padding: 12px 10px;
       border-radius: 10px;
       border: 1px solid var(--border);
       background: var(--card-2);
       color: var(--text);
       font-weight: 700;
+      font-size: 14px;
       cursor: pointer;
+      pointer-events: auto;
     }
     .tab-btn.active { background: var(--blue); border-color: #60a5fa; }
-    .panel { display: none; }
+    .panel { display: none; position: relative; z-index: 2; }
     .panel.active { display: block; }
     .card {
       background: var(--card);
@@ -50,6 +60,8 @@
       border-radius: 14px;
       padding: 14px;
       margin-bottom: 12px;
+      position: relative;
+      z-index: 2;
     }
     .stake-row {
       display: flex;
@@ -75,37 +87,40 @@
       color: #fff;
       background: var(--blue);
       cursor: pointer;
+      pointer-events: auto;
     }
-    .btn.sm { padding: 8px 12px; font-size: 13px; }
+    .btn.sm { padding: 9px 13px; font-size: 13px; }
     .btn.green { background: var(--green); }
     .btn.sec { background: var(--card-2); border: 1px solid var(--border); }
     .bingo-btn {
       border: none;
       border-radius: 8px;
-      padding: 6px 12px;
+      padding: 7px 12px;
       font-weight: 800;
       font-size: 12px;
       color: #ffffff;
       background: #16a34a;
       cursor: pointer;
+      pointer-events: auto;
     }
     .bingo-btn:disabled {
       background: #e2e8f0;
       color: #475569;
       border: 1px solid #cbd5e1;
-      opacity: 0.9;
+      opacity: 0.95;
       cursor: not-allowed;
     }
     .cartel-picker-grid {
       display: grid;
       grid-template-columns: repeat(5, 1fr);
       gap: 6px;
-      max-height: 240px;
+      max-height: 250px;
       overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
       margin-top: 10px;
     }
     .c-btn {
-      padding: 8px 4px;
+      padding: 9px 4px;
       border-radius: 8px;
       border: 1px solid var(--border);
       background: var(--bg);
@@ -113,6 +128,7 @@
       font-weight: 700;
       font-size: 12px;
       cursor: pointer;
+      pointer-events: auto;
     }
     .c-btn.mine {
       background: #16a34a;
@@ -212,8 +228,9 @@
       background: #f1f5f9;
       border: 1px solid #cbd5e1;
       border-radius: 8px;
-      padding: 4px 8px;
+      padding: 5px 9px;
       cursor: pointer;
+      pointer-events: auto;
     }
     .white-room .grid-1-75 {
       display: grid;
@@ -516,6 +533,7 @@
       tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
       if (tg && typeof tg.ready === "function") tg.ready();
       if (tg && typeof tg.expand === "function") tg.expand();
+      if (tg && typeof tg.disableVerticalSwipes === "function") tg.disableVerticalSwipes();
     } catch (e) {}
 
     const u = tg && tg.initDataUnsafe && tg.initDataUnsafe.user ? tg.initDataUnsafe.user : null;
@@ -701,4 +719,258 @@
         grid.forEach(val => {
           const isMarked = autoMarkEnabled && (val === "FREE" || calledSet.has(val));
           if (isMarked) markedCount++;
-          const
+          const sq = document.createElement("div");
+          sq.className = "sq" + (isMarked ? " marked" : "");
+          sq.textContent = val;
+          cGrid.appendChild(sq);
+        });
+        updateBingoButtonState(grid, calledSet);
+        if (!autoMarkEnabled) {
+          document.getElementById("room-status").textContent =
+            "Auto-Mark off — tap BINGO when you complete 5 in a row on Cartel #" + myPickedCartel + ".";
+        } else if (!checkBingoWin(grid, calledSet)) {
+          document.getElementById("room-status").textContent =
+            "Auto-marked on Cartel #" + myPickedCartel + ": " + markedCount + " / 25";
+        }
+      } else {
+        cartelPanel.style.display = "none";
+        updateBingoButtonState(null, calledSet);
+        document.getElementById("room-status").textContent = "Watching live lucky numbers...";
+      }
+    }
+
+    async function pushPickToFirebase(cartelNum) {
+      picksMap[userId] = cartelNum;
+      try {
+        await fetch(FIREBASE_DB_URL + "/rooms/" + selectedStake + "/picks/" + encodeURIComponent(userId) + ".json", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(cartelNum)
+        });
+      } catch (e) {}
+    }
+
+    async function pullRoomFromFirebase() {
+      try {
+        const res = await fetch(FIREBASE_DB_URL + "/rooms/" + selectedStake + ".json", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!data || typeof data !== "object") return;
+
+        if (data.picks && typeof data.picks === "object") {
+          const remotePicks = data.picks;
+          if (myPickedCartel && !remotePicks[userId]) {
+            remotePicks[userId] = myPickedCartel;
+            pushPickToFirebase(myPickedCartel);
+          }
+          picksMap = remotePicks;
+          if (picksMap[userId]) {
+            myPickedCartel = Number(picksMap[userId]);
+          }
+        }
+
+        if (Array.isArray(data.sequence) && data.sequence.length === 75) {
+          roomSequence = data.sequence.map(Number);
+        }
+        if (Array.isArray(data.calledList) && data.calledList.length > 0) {
+          const remoteCalled = data.calledList.map(Number).filter(n => n >= 1 && n <= 75);
+          if (remoteCalled.length >= calledNumbers.length) {
+            calledNumbers = remoteCalled;
+            currentLuckyNumber = Number(data.currentCall) || calledNumbers[calledNumbers.length - 1];
+            lastCallTimestamp = Number(data.lastCallAt) || lastCallTimestamp;
+          }
+        }
+
+        if (document.getElementById("cartel-screen").style.display !== "none") {
+          renderCartels1To500();
+        }
+        if (document.getElementById("room-screen").style.display !== "none") {
+          renderWhiteRoom();
+        }
+      } catch (e) {}
+    }
+
+    function advanceLocalCallerIfDue() {
+      const now = Date.now();
+      if (calledNumbers.length >= 75) return;
+      if (now - lastCallTimestamp < CALL_INTERVAL_MS) return;
+
+      const nextNum = roomSequence.find(n => !calledNumbers.includes(n));
+      if (!nextNum) return;
+
+      calledNumbers = calledNumbers.concat(nextNum);
+      currentLuckyNumber = nextNum;
+      lastCallTimestamp = now;
+
+      if (document.getElementById("room-screen").style.display !== "none") {
+        renderWhiteRoom();
+      }
+    }
+
+    function startLiveLoop() {
+      if (syncInterval) clearInterval(syncInterval);
+      if (callerInterval) clearInterval(callerInterval);
+      pullRoomFromFirebase();
+      syncInterval = setInterval(pullRoomFromFirebase, 1500);
+      callerInterval = setInterval(advanceLocalCallerIfDue, 500);
+    }
+
+    function openPlayLobby(stakeVal) {
+      selectedStake = Number(stakeVal || ACTIVE_STAKE);
+      document.getElementById("cartel-stake-title").textContent = selectedStake + " ETB — Cartels 1 to 500";
+      document.getElementById("cartel-status").textContent = "";
+      showScreen("cartel");
+      renderCartels1To500();
+      startLiveLoop();
+    }
+
+    function openWatchRoom(stakeVal) {
+      selectedStake = Number(stakeVal || ACTIVE_STAKE);
+      showScreen("room");
+      renderWhiteRoom();
+      startLiveLoop();
+    }
+
+    function exitRoomToCartels() {
+      showScreen("cartel");
+      renderCartels1To500();
+    }
+
+    function selectCartel(cartelNum) {
+      const takenByOther = Object.entries(picksMap || {}).some(
+        ([pid, cNum]) => String(pid) !== String(userId) && Number(cNum) === Number(cartelNum)
+      );
+      if (takenByOther) {
+        document.getElementById("cartel-status").textContent = "Cartel #" + cartelNum + " is already chosen by someone else.";
+        renderCartels1To500();
+        return;
+      }
+
+      myPickedCartel = Number(cartelNum);
+      picksMap[userId] = myPickedCartel;
+      document.getElementById("cartel-status").textContent =
+        "Cartel #" + myPickedCartel + " selected. Tap \"verfiy and go the room\" to enter the room.";
+      renderCartels1To500();
+      pushPickToFirebase(myPickedCartel);
+    }
+
+    function verifyAndGoRoom() {
+      if (!myPickedCartel) {
+        document.getElementById("cartel-status").textContent = "Choose a cartel first.";
+        return;
+      }
+      pushPickToFirebase(myPickedCartel);
+      showScreen("room");
+      renderWhiteRoom();
+      startLiveLoop();
+    }
+
+    function toggleAutoMark(checked) {
+      autoMarkEnabled = Boolean(checked);
+      renderWhiteRoom();
+    }
+
+    function claimBingo() {
+      if (autoMarkEnabled) return;
+      if (!myPickedCartel) {
+        document.getElementById("room-status").textContent = "Pick a cartel first to claim BINGO.";
+        return;
+      }
+      const grid = getCartelGrid(myPickedCartel, selectedStake);
+      const calledSet = new Set(calledNumbers);
+      if (checkBingoWin(grid, calledSet)) {
+        document.getElementById("room-status").textContent =
+          "BINGO! Cartel #" + myPickedCartel + " has a winning 5-in-a-row line!";
+      } else {
+        document.getElementById("room-status").textContent =
+          "Not a winning line yet on Cartel #" + myPickedCartel + ". Need 5 in a row, column, or diagonal.";
+      }
+    }
+
+    function openWalletSection(section) {
+      document.getElementById("dep-area").style.display = section === "dep" ? "block" : "none";
+      document.getElementById("wit-area").style.display = section === "wit" ? "block" : "none";
+    }
+
+    function pickDepositMethod(method) {
+      selectedDepMethod = method;
+      document.getElementById("dep-acct-card").style.display = "block";
+      if (method === "telebirr") {
+        document.getElementById("dep-acc-num").textContent = "0953431916";
+        document.getElementById("dep-acc-name").textContent = "Telebirr — Serkalem Araya (Min 50 ETB)";
+      } else {
+        document.getElementById("dep-acc-num").textContent = "1000127511447";
+        document.getElementById("dep-acc-name").textContent = "CBE Bank — Serkalem Araya (Min 50 ETB)";
+      }
+    }
+
+    function copyDepositAccount() {
+      const acc = document.getElementById("dep-acc-num").textContent;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(acc).catch(() => {});
+      }
+      document.getElementById("dep-msg").textContent = "Copied account number!";
+    }
+
+    function submitDeposit() {
+      const sms = document.getElementById("dep-sms").value.trim();
+      if (!sms) {
+        document.getElementById("dep-msg").innerHTML = '<span class="err">Please paste payment confirmation text first.</span>';
+        return;
+      }
+      if (tg && typeof tg.sendData === "function") {
+        try {
+          tg.sendData(JSON.stringify({ type: "deposit_sms", method: selectedDepMethod, sms: sms }));
+        } catch (e) {}
+      }
+      document.getElementById("dep-msg").textContent = "Deposit info sent!";
+      document.getElementById("dep-sms").value = "";
+    }
+
+    function pickWithdrawMethod(method) {
+      selectedWitMethod = method;
+      document.getElementById("wit-form").style.display = "block";
+    }
+
+    function submitWithdraw() {
+      const amt = document.getElementById("wit-amt").value.trim();
+      const dest = document.getElementById("wit-dest").value.trim();
+      if (!amt || !dest) {
+        document.getElementById("wit-msg").innerHTML = '<span class="err">Enter both amount and account/phone.</span>';
+        return;
+      }
+      if (tg && typeof tg.sendData === "function") {
+        try {
+          tg.sendData(JSON.stringify({ type: "withdraw_request", method: selectedWitMethod, amount: amt, details: dest }));
+        } catch (e) {}
+      }
+      document.getElementById("wit-msg").textContent = "Withdraw request sent!";
+    }
+
+    function copyInvite() {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(inviteUrl).catch(() => {});
+      }
+      document.getElementById("pr-inv-msg").textContent = "Invite link copied!";
+    }
+
+    function shareInvite() {
+      const shareText = "Join FireBingo and play: " + inviteUrl;
+      if (tg && typeof tg.openTelegramLink === "function") {
+        tg.openTelegramLink("https://t.me/share/url?url=" + encodeURIComponent(inviteUrl) + "&text=" + encodeURIComponent("Join FireBingo and play!"));
+      } else if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(shareText).catch(() => {});
+        document.getElementById("pr-inv-msg").textContent = "Invite link copied to share!";
+      }
+    }
+
+    function sharePhone() {
+      if (tg && typeof tg.requestContact === "function") {
+        tg.requestContact();
+      } else {
+        document.getElementById("pr-phone-msg").textContent = "Share your phone number in the bot chat.";
+      }
+    }
+  </script>
+</body>
+</html>
