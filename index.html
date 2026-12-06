@@ -7,41 +7,79 @@
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     :root {
-      --bg: #0f131a;
-      --card: #181e29;
-      --card-2: #202837;
-      --text: #f3f6fb;
-      --muted: #9aa6b8;
-      --accent: #1d9bf0;
-      --blue-pick: #2563eb;
+      --bg: #0d1117;
+      --card: #161b22;
+      --card-2: #1f2630;
+      --text: #f0f6fc;
+      --muted: #8b949e;
+      --blue: #2563eb;
       --green: #16a34a;
-      --border: rgba(255,255,255,0.09);
+      --border: rgba(255,255,255,0.1);
     }
     * { box-sizing: border-box; }
-    body { margin: 0; padding: 14px; font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); }
+    body {
+      margin: 0;
+      padding: 14px;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
     h1 { margin: 0 0 4px; font-size: 22px; }
     .sub { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
-    .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
-    .tab-btn { padding: 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--card-2); color: var(--text); font-weight: 700; cursor: pointer; }
-    .tab-btn.active { background: var(--accent); border-color: var(--accent); }
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .tab-btn {
+      padding: 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--text);
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .tab-btn.active { background: var(--blue); border-color: #60a5fa; }
     .panel { display: none; }
     .panel.active { display: block; }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
-    .stakes { display: flex; flex-direction: column; gap: 10px; }
-    .stake-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px; border-radius: 12px; background: var(--card-2); border: 1px solid var(--border); }
-    .btn { border: none; border-radius: 10px; padding: 10px 14px; font-weight: 700; color: #fff; background: var(--accent); cursor: pointer; }
-    .btn.sm { padding: 7px 10px; font-size: 12px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .stake-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      margin-bottom: 10px;
+    }
+    .btn {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-weight: 700;
+      color: #fff;
+      background: var(--blue);
+      cursor: pointer;
+    }
+    .btn.sm { padding: 8px 12px; font-size: 13px; }
     .btn.green { background: var(--green); }
     .btn.sec { background: var(--card-2); border: 1px solid var(--border); }
-    .btn.watch { background: #334155; }
-    .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .cartel-scroll {
-      max-height: 250px;
-      overflow-y: auto;
+    .cartel-picker-grid {
       display: grid;
       grid-template-columns: repeat(5, 1fr);
       gap: 6px;
-      padding-right: 4px;
+      max-height: 210px;
+      overflow-y: auto;
+      margin-top: 8px;
     }
     .c-btn {
       padding: 8px 4px;
@@ -49,17 +87,32 @@
       border: 1px solid var(--border);
       background: var(--bg);
       color: var(--text);
-      font-size: 12px;
       font-weight: 700;
+      font-size: 12px;
       cursor: pointer;
     }
-    .c-btn.blue-selected {
-      background: var(--blue-pick);
+    .c-btn.chosen {
+      background: var(--blue);
       border-color: #60a5fa;
-      color: #fff;
     }
-    .grid-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 10px; }
-    .cell-box {
+    .chosen-strip {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-top: 12px;
+      padding: 10px;
+      border-radius: 10px;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+    }
+    .grid-5 {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .sq {
       padding: 9px 4px;
       border-radius: 8px;
       border: 1px solid var(--border);
@@ -68,31 +121,79 @@
       font-weight: 700;
       font-size: 13px;
     }
-    .cell-box.marked { background: var(--green); border-color: var(--green); color: #fff; }
-    .banner {
-      background: var(--card-2);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 12px;
-      margin-bottom: 12px;
-    }
-    .lucky-num { font-size: 22px; font-weight: 800; color: #4ade80; }
-    .acct-box {
-      background: var(--card-2);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 12px;
-      margin-top: 10px;
-    }
-    .num-copy-row {
+    .sq.marked { background: var(--green); border-color: #4ade80; color: #fff; }
+    .room-top {
       display: flex;
-      align-items: center;
       justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .medium-call-box {
+      width: 110px;
+      height: 76px;
+      border-radius: 12px;
+      background: var(--card-2);
+      border: 2px solid #4ade80;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    .medium-call-num {
+      font-size: 28px;
+      font-weight: 800;
+      color: #4ade80;
+      line-height: 1.1;
+    }
+    .room-split {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 10px;
+      align-items: start;
+    }
+    @media (max-width: 520px) {
+      .room-split { grid-template-columns: 1fr; }
+    }
+    .grid-1-75 {
+      display: grid;
+      grid-template-columns: repeat(10, 1fr);
+      gap: 3px;
+      margin-top: 8px;
+    }
+    .n75 {
+      padding: 5px 2px;
+      border-radius: 5px;
+      background: var(--bg);
+      border: 1px solid rgba(255,255,255,0.06);
+      text-align: center;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .n75.called {
+      background: var(--blue);
+      color: #fff;
+      border-color: #93c5fd;
+    }
+    .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .acct-card {
+      margin-top: 10px;
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+    }
+    .copy-line {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
       gap: 8px;
       background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 10px;
       padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
       margin: 6px 0;
     }
     textarea, input {
@@ -104,9 +205,8 @@
       padding: 10px;
       font-family: inherit;
     }
-    .invite-box { flex: 1; padding: 10px; border-radius: 10px; background: var(--bg); border: 1px solid var(--border); font-size: 12px; word-break: break-all; color: var(--muted); }
-    .msg { margin-top: 8px; font-size: 13px; color: #86efac; min-height: 18px; }
-    .warn { color: #fca5a5; }
+    .status { margin-top: 8px; font-size: 13px; color: #86efac; min-height: 18px; }
+    .err { color: #fca5a5; }
   </style>
 </head>
 <body>
@@ -114,84 +214,69 @@
   <p class="sub" id="greet">Welcome, Player!</p>
 
   <div class="tabs">
-    <button class="tab-btn active" data-t="home">Home</button>
-    <button class="tab-btn" data-t="wallet">Wallet</button>
-    <button class="tab-btn" data-t="profile">Profile</button>
+    <button class="tab-btn active" data-tab="home">Home</button>
+    <button class="tab-btn" data-tab="wallet">Wallet</button>
+    <button class="tab-btn" data-tab="profile">Profile</button>
   </div>
 
   <!-- HOME -->
   <div id="home" class="panel active">
-    <div class="card" id="lobby-card">
-      <strong>Game Lobby</strong>
-      <div class="sub" style="margin:4px 0 10px;">2+ Players to Start · 50s Countdown · Winner Pool 75%</div>
-      <div class="stakes" id="stakes"></div>
+    <!-- 1. Stakes -->
+    <div class="card" id="stakes-screen">
+      <strong>Select Stake</strong>
+      <div class="sub" style="margin:4px 0 10px;">Tap Play on any stake</div>
+      <div id="stakes-list"></div>
     </div>
 
-    <!-- Cartel Selection & Countdown Lobby (Cartels 1 - 500) -->
-    <div class="card" id="select-view" style="display:none;">
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
-        <strong id="select-title">Cartels (1–500)</strong>
-        <button class="btn sm sec" id="back-lobby-btn">Back</button>
+    <!-- 2. Choose Cartel -> Only Chosen Cartel Numbers + Go to the Room -->
+    <div class="card" id="cartel-screen" style="display:none;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <strong id="cartel-stake-title">Stake</strong>
+        <button class="btn sm sec" id="back-to-stakes">Stakes</button>
       </div>
+      <div class="cartel-picker-grid" id="cartel-picker"></div>
 
-      <div class="banner">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-          <div>
-            <div class="sub" style="margin:0;">Countdown (Starts at 2+ Players)</div>
-            <strong id="countdown-txt" style="font-size:18px;">50s (Waiting for 2 players)</strong>
-          </div>
-          <div style="display:flex; gap:6px;">
-            <button class="btn sm sec" id="add-sim-player-btn">+1 Player</button>
-            <button class="btn sm green" id="start-now-btn">Start / Enter Room</button>
-          </div>
+      <div id="only-chosen-cartel" style="display:none;">
+        <div class="chosen-strip">
+          <strong id="chosen-cartel-label">Cartel #1</strong>
+          <button class="btn sm green" id="go-to-room-btn">Go to the Room</button>
         </div>
-        <div class="sub" id="players-count-txt" style="margin:6px 0 0;">Players with cartel: 0 / 2 min</div>
+        <div class="grid-5" id="chosen-only-grid"></div>
       </div>
-
-      <div class="sub" style="margin-bottom:6px;">Click a cartel to mark it <strong>blue</strong>; click again to unchoose.</div>
-      <div class="cartel-scroll" id="cartel-500-grid"></div>
-
-      <!-- Preview numbers of chosen cartel before or during countdown -->
-      <div id="preview-box" style="display:none; margin-top:12px; padding-top:10px; border-top:1px solid var(--border);">
-        <strong id="preview-title">Selected Cartel Numbers</strong>
-        <div class="grid-5" id="preview-grid"></div>
-      </div>
-      <div class="msg" id="select-msg"></div>
+      <div class="status" id="cartel-status"></div>
     </div>
 
-    <!-- Active Round Room (Players with Cartel) OR Watch Mode (Players without Cartel) -->
-    <div class="card" id="room-view" style="display:none;">
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
-        <strong id="room-title">Round Room</strong>
-        <div style="display:flex; gap:6px;">
-          <button class="btn sm sec" id="sound-toggle-btn">Sound: ON</button>
-          <button class="btn sm sec" id="leave-room-btn">Lobby</button>
-        </div>
-      </div>
-
-      <div class="banner" style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+    <!-- 3. Room: Medium Current Call Box + 1-75 Board + Only Player's Cartel -->
+    <div class="card" id="room-screen" style="display:none;">
+      <div class="room-top">
         <div>
-          <div class="sub" style="margin:0;">Shared Lucky Number (All Cartels)</div>
-          <div class="lucky-num" id="room-lucky-num">None called yet</div>
-          <div class="sub" id="room-called-list" style="margin:2px 0 0;">History: -</div>
+          <strong id="room-header">Room</strong>
+          <div class="sub" style="margin:2px 0 0;">Shared calling across all players</div>
         </div>
-        <button class="btn sm green" id="room-call-btn">Call Lucky #</button>
-      </div>
-
-      <div id="active-player-board" style="display:none;">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-          <strong id="my-cartel-label">Your Cartel</strong>
-          <button class="btn sm green" id="automark-toggle-btn">Auto-Mark: ON</button>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <button class="btn sm green" id="call-next-btn">Call Next</button>
+          <button class="btn sm sec" id="exit-room-btn">Lobby</button>
         </div>
-        <div class="grid-5" id="active-board-grid"></div>
       </div>
 
-      <div id="watch-only-banner" class="acct-box" style="display:none;">
-        <strong>Watch Mode</strong>
-        <div class="sub" style="margin:4px 0 0;">You did not choose a cartel for this round. You are watching the shared lucky numbers as they are called.</div>
+      <div style="display:flex; justify-content:center; margin-bottom:12px;">
+        <div class="medium-call-box">
+          <span style="font-size:11px; color:var(--muted);">CALLING</span>
+          <span class="medium-call-num" id="current-call-box">-</span>
+        </div>
       </div>
 
-      <div class="msg" id="room-msg"></div>
+      <div class="room-split">
+        <div>
+          <strong style="font-size:13px;">Board (1–75)</strong>
+          <div class="grid-1-75" id="board-1-75"></div>
+        </div>
+        <div>
+          <strong style="font-size:13px;" id="my-room-cartel-title">Your Cartel</strong>
+          <div class="grid-5" id="my-room-cartel-grid"></div>
+        </div>
+      </div>
+      <div class="status" id="room-status"></div>
     </div>
   </div>
 
@@ -200,43 +285,40 @@
     <div class="card">
       <strong>Wallet</strong>
       <div class="two" style="margin-top:10px;">
-        <button class="btn green" id="dep-btn">Deposit</button>
-        <button class="btn" id="wit-btn">Withdraw</button>
+        <button class="btn green" id="open-dep">Deposit</button>
+        <button class="btn" id="open-wit">Withdraw</button>
       </div>
 
-      <div id="deposit-flow" style="display:none; margin-top:12px;">
-        <div class="sub" style="margin-bottom:8px;">Choose deposit method:</div>
+      <div id="dep-area" style="display:none; margin-top:12px;">
+        <div class="sub" style="margin-bottom:6px;">Choose deposit method:</div>
         <div class="two">
-          <button class="btn sec dep-m" data-m="telebirr">Telebirr</button>
-          <button class="btn sec dep-m" data-m="cbe">CBE Bank</button>
+          <button class="btn sec dep-pick" data-m="telebirr">Telebirr</button>
+          <button class="btn sec dep-pick" data-m="cbe">CBE Bank</button>
         </div>
 
-        <div class="acct-box" id="dep-acct-box" style="display:none;">
-          <div class="sub" id="dep-method-label" style="margin:0 0 4px;">Account</div>
-          <div class="num-copy-row">
-            <strong id="dep-num" style="font-size:16px;"></strong>
-            <button class="btn sm" id="copy-dep-num">Copy</button>
+        <div class="acct-card" id="dep-acct-card" style="display:none;">
+          <div class="copy-line">
+            <strong id="dep-acc-num"></strong>
+            <button class="btn sm" id="copy-acc-btn">Copy</button>
           </div>
-          <div id="dep-holder" style="font-size:14px; margin-bottom:10px;">Name: </div>
-
-          <label for="dep-proof" class="sub" style="display:block; margin-bottom:6px;">Paste confirmation text from payment:</label>
-          <textarea id="dep-proof" rows="3" placeholder=""></textarea>
-          <button class="btn green" id="dep-submit" style="width:100%; margin-top:8px;">Submit Proof</button>
-          <div class="msg" id="dep-status"></div>
+          <div id="dep-acc-name" style="font-size:13px; margin-bottom:10px;"></div>
+          <textarea id="dep-sms" rows="3" placeholder="Paste payment confirmation text here..."></textarea>
+          <button class="btn green" id="send-dep-btn" style="width:100%; margin-top:8px;">Send Deposit Request</button>
+          <div class="status" id="dep-msg"></div>
         </div>
       </div>
 
-      <div id="withdraw-flow" style="display:none; margin-top:12px;">
-        <div class="sub" style="margin-bottom:8px;">Choose withdraw method:</div>
+      <div id="wit-area" style="display:none; margin-top:12px;">
+        <div class="sub" style="margin-bottom:6px;">Choose withdraw method:</div>
         <div class="two">
-          <button class="btn sec wit-m" data-m="Telebirr">Telebirr</button>
-          <button class="btn sec wit-m" data-m="CBE Bank">CBE Bank</button>
+          <button class="btn sec wit-pick" data-m="Telebirr">Telebirr</button>
+          <button class="btn sec wit-pick" data-m="CBE Bank">CBE Bank</button>
         </div>
-        <div id="wit-form" style="display:none; margin-top:10px;">
-          <input id="wit-amount" type="number" placeholder="Amount (ETB)" style="margin-bottom:8px;" />
-          <input id="wit-account" type="text" placeholder="Your Telebirr / CBE account" style="margin-bottom:8px;" />
-          <button class="btn" id="wit-submit" style="width:100%;">Submit Withdraw</button>
-          <div class="msg" id="wit-status"></div>
+        <div class="acct-card" id="wit-form" style="display:none;">
+          <input id="wit-amt" type="number" placeholder="Amount (ETB)" style="margin-bottom:8px;" />
+          <input id="wit-dest" type="text" placeholder="Account / Phone number" style="margin-bottom:8px;" />
+          <button class="btn" id="send-wit-btn" style="width:100%;">Send Withdraw Request</button>
+          <div class="status" id="wit-msg"></div>
         </div>
       </div>
     </div>
@@ -246,479 +328,330 @@
   <div id="profile" class="panel">
     <div class="card">
       <strong>Profile</strong>
-      <div id="p-name" style="margin-top:8px;">Name: -</div>
-      <div id="p-user" class="sub" style="margin:2px 0;">Username: -</div>
-      <div id="p-id" class="sub" style="margin:2px 0;">ID: -</div>
-      <div id="p-phone" class="sub" style="margin:4px 0 8px;">Phone: Not shared</div>
-      <button class="btn sec" id="phone-btn">Share Phone Number</button>
-      <div class="msg" id="phone-msg"></div>
+      <div id="pr-name" style="margin-top:8px;">Name: -</div>
+      <div id="pr-user" class="sub" style="margin:2px 0;">Username: -</div>
+      <div id="pr-id" class="sub" style="margin:2px 0;">ID: -</div>
+      <div id="pr-phone" class="sub" style="margin:4px 0 8px;">Phone: Not shared</div>
+      <button class="btn sec" id="pr-phone-btn">Share Phone Number</button>
+      <div class="status" id="pr-phone-msg"></div>
     </div>
 
     <div class="card">
       <strong>Invite &amp; Earn</strong>
       <div style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap;">
-        <div class="invite-box" id="inv-link"></div>
-        <button class="btn" id="copy-btn">Copy</button>
-        <button class="btn green" id="share-btn">Share</button>
+        <input id="pr-inv-box" type="text" readonly style="flex:1; min-width:170px; font-size:12px;" />
+        <button class="btn" id="pr-copy-btn">Copy</button>
+        <button class="btn green" id="pr-share-btn">Share</button>
       </div>
-      <div class="msg" id="inv-msg"></div>
+      <div class="status" id="pr-inv-msg"></div>
     </div>
   </div>
 
   <script>
     const tg = window.Telegram?.WebApp;
-    if (tg) { tg.ready(); tg.expand(); }
-
-    const u = tg?.initDataUnsafe?.user;
-    const name = u?.first_name || "Player";
-    const uname = u?.username ? "@" + u.username : "No username";
-    const uid = u?.id || "guest";
-
-    document.getElementById("greet").textContent = "Welcome, " + name + "!";
-    document.getElementById("p-name").textContent = "Name: " + name;
-    document.getElementById("p-user").textContent = "Username: " + uname;
-    document.getElementById("p-id").textContent = "ID: " + uid;
-
-    // Sound effect when calling a lucky number (Web Audio API)
-    let soundOn = true;
-    let audioCtx = null;
-    function playCallSound() {
-      if (!soundOn) return;
-      try {
-        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = "triangle";
-        osc.frequency.setValueAtTime(660, audioCtx.currentTime);
-        osc.frequency.exponentialRampToValueAtTime(990, audioCtx.currentTime + 0.14);
-        gain.gain.setValueAtTime(0.18, audioCtx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.25);
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start();
-        osc.stop(audioCtx.currentTime + 0.26);
-      } catch (_) {}
+    if (tg) {
+      tg.ready();
+      tg.expand();
     }
 
-    document.getElementById("sound-toggle-btn").onclick = () => {
-      soundOn = !soundOn;
-      document.getElementById("sound-toggle-btn").textContent = "Sound: " + (soundOn ? "ON" : "OFF");
-    };
+    const u = tg?.initDataUnsafe?.user;
+    const firstName = u?.first_name || "Player";
+    const username = u?.username ? "@" + u.username : "No username";
+    const userId = u?.id || "guest";
+
+    document.getElementById("greet").textContent = "Welcome, " + firstName + "!";
+    document.getElementById("pr-name").textContent = "Name: " + firstName;
+    document.getElementById("pr-user").textContent = "Username: " + username;
+    document.getElementById("pr-id").textContent = "ID: " + userId;
 
     // Tabs
-    document.querySelectorAll(".tab-btn").forEach(b => {
-      b.onclick = () => {
-        document.querySelectorAll(".tab-btn").forEach(x => x.classList.remove("active"));
-        document.querySelectorAll(".panel").forEach(x => x.classList.remove("active"));
-        b.classList.add("active");
-        document.getElementById(b.dataset.t).classList.add("active");
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById(btn.dataset.tab).classList.add("active");
       };
     });
 
-    // Stakes & Watch Mode tracking per stake
-    const stakesList = [10, 30, 50, 100];
-    const watchedStakes = new Set();
-    let currentStake = null;
-    let chosenCartel = null;
-    let otherPlayersCount = 0;
-    let countdownSec = 50;
-    let countdownTimer = null;
-    let calledNumbers = [];
-    let autoMark = true;
-    let activeCardNums = [];
-    let markedIndices = new Set([12]);
+    // Shared 1-75 sequence across stakes
+    const SHARED_CALL_ORDER = (() => {
+      const arr = Array.from({ length: 75 }, (_, i) => i + 1);
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = (i * 37 + 19) % (i + 1);
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    })();
 
-    function renderStakes() {
-      const container = document.getElementById("stakes");
-      container.innerHTML = "";
-      stakesList.forEach(s => {
-        const isWatchOnly = watchedStakes.has(s) && chosenCartel === null;
-        const row = document.createElement("div");
-        row.className = "stake-row";
-        row.innerHTML = `
-          <div>
-            <strong>${s} ETB</strong>
-            <div class="sub" style="margin:0;">500 Cartels · Win ${s * 0.75} ETB (75%)</div>
-          </div>
-          <button class="btn stake-action-btn ${isWatchOnly ? "watch" : ""}" data-s="${s}">${isWatchOnly ? "Watch" : "Play"}</button>
-        `;
-        container.appendChild(row);
-      });
-    }
-    renderStakes();
+    let selectedStake = null;
+    let selectedCartel = null;
+    let callIndex = -1;
+    let calledSet = new Set();
 
-    // Unique 5x5 numbers per cartel (1..500)
-    function generateUniqueCartelCard(cartelNum, stakeVal) {
-      const totalCells = 25;
-      const pool = [];
-      for (let n = 1; n <= 500; n++) pool.push(n);
-      let seed = cartelNum * 104729 + stakeVal * 3571;
-      for (let i = pool.length - 1; i > 0; i--) {
+    function getCartelGrid(cartelNum, stakeVal) {
+      const ranges = [[1,15],[16,30],[31,45],[46,60],[61,75]];
+      const grid = Array(25).fill(null);
+      let seed = cartelNum * 9973 + stakeVal * 211;
+      const rand = () => {
         seed = (seed * 1664525 + 1013904223) % 4294967296;
-        const j = Math.floor((seed / 4294967296) * (i + 1));
-        [pool[i], pool[j]] = [pool[j], pool[i]];
-      }
-      const card = [];
-      for (let i = 0; i < totalCells; i++) {
-        card.push(i === 12 ? "FREE" : pool[i]);
-      }
-      return card;
-    }
-
-    function renderPreviewCard(nums) {
-      const pBox = document.getElementById("preview-box");
-      const pGrid = document.getElementById("preview-grid");
-      pBox.style.display = "block";
-      document.getElementById("preview-title").textContent = `Cartel #${chosenCartel} Numbers`;
-      pGrid.innerHTML = "";
-      nums.forEach(v => {
-        const div = document.createElement("div");
-        div.className = "cell-box";
-        div.textContent = v;
-        pGrid.appendChild(div);
-      });
-    }
-
-    function getPlayersWithCartelCount() {
-      return (chosenCartel !== null ? 1 : 0) + otherPlayersCount;
-    }
-
-    function refreshCountdownUI() {
-      const totalWithCartel = getPlayersWithCartelCount();
-      document.getElementById("players-count-txt").textContent = `Players with cartel: ${totalWithCartel} / 2 min`;
-      if (totalWithCartel >= 2) {
-        document.getElementById("countdown-txt").textContent = `${countdownSec}s`;
-      } else {
-        document.getElementById("countdown-txt").textContent = `50s (Waiting for 2 players)`;
-      }
-    }
-
-    function stopCountdown() {
-      if (countdownTimer) {
-        clearInterval(countdownTimer);
-        countdownTimer = null;
-      }
-    }
-
-    function startCountdownIfReady() {
-      stopCountdown();
-      if (getPlayersWithCartelCount() < 2) {
-        countdownSec = 50;
-        refreshCountdownUI();
-        return;
-      }
-      countdownSec = 50;
-      refreshCountdownUI();
-      countdownTimer = setInterval(() => {
-        countdownSec -= 1;
-        refreshCountdownUI();
-        if (countdownSec <= 0) {
-          stopCountdown();
-          enterRoundRoom();
+        return seed / 4294967296;
+      };
+      for (let c = 0; c < 5; c++) {
+        const [min, max] = ranges[c];
+        const pool = [];
+        for (let n = min; n <= max; n++) pool.push(n);
+        for (let i = pool.length - 1; i > 0; i--) {
+          const j = Math.floor(rand() * (i + 1));
+          [pool[i], pool[j]] = [pool[j], pool[i]];
         }
-      }, 1000);
-    }
-
-    function applyAutoMark() {
-      if (!autoMark) return;
-      const calledSet = new Set(calledNumbers);
-      activeCardNums.forEach((v, idx) => {
-        if (typeof v === "number" && calledSet.has(v)) {
-          markedIndices.add(idx);
+        for (let r = 0; r < 5; r++) {
+          const idx = r * 5 + c;
+          grid[idx] = idx === 12 ? "FREE" : pool[r];
         }
-      });
-    }
-
-    function renderActiveBoard() {
-      const grid = document.getElementById("active-board-grid");
-      grid.innerHTML = "";
-      activeCardNums.forEach((v, idx) => {
-        const cell = document.createElement("button");
-        cell.className = "cell-box" + (markedIndices.has(idx) ? " marked" : "");
-        cell.style.cursor = "pointer";
-        cell.style.width = "100%";
-        cell.textContent = v;
-        cell.onclick = () => {
-          if (v === "FREE") return;
-          markedIndices.has(idx) ? markedIndices.delete(idx) : markedIndices.add(idx);
-          renderActiveBoard();
-        };
-        grid.appendChild(cell);
-      });
-    }
-
-    function updateRoomLuckyUI() {
-      if (calledNumbers.length === 0) {
-        document.getElementById("room-lucky-num").textContent = "None called yet";
-        document.getElementById("room-called-list").textContent = "History: -";
-      } else {
-        const latest = calledNumbers[calledNumbers.length - 1];
-        document.getElementById("room-lucky-num").textContent = "Lucky #" + latest;
-        document.getElementById("room-called-list").textContent = "History (" + calledNumbers.length + "): " + calledNumbers.join(", ");
       }
+      return grid;
     }
 
-    function enterRoundRoom() {
-      stopCountdown();
-      document.getElementById("select-view").style.display = "none";
-      document.getElementById("room-view").style.display = "block";
-      document.getElementById("room-title").textContent = `${currentStake} ETB Round Room`;
-      updateRoomLuckyUI();
+    // Render Stakes
+    const stakesContainer = document.getElementById("stakes-list");
+    [10, 30, 50, 100].forEach(amount => {
+      const row = document.createElement("div");
+      row.className = "stake-row";
+      row.innerHTML = `<strong>${amount} ETB</strong><button class="btn sm play-btn" data-stake="${amount}">Play</button>`;
+      stakesContainer.appendChild(row);
+    });
 
-      if (chosenCartel !== null) {
-        // Only players with a cartel play on their card
-        document.getElementById("active-player-board").style.display = "block";
-        document.getElementById("watch-only-banner").style.display = "none";
-        document.getElementById("my-cartel-label").textContent = `Your Cartel #${chosenCartel}`;
-        activeCardNums = generateUniqueCartelCard(chosenCartel, currentStake);
-        markedIndices = new Set([12]);
-        applyAutoMark();
-        renderActiveBoard();
-        document.getElementById("room-msg").textContent = `You are in the round with Cartel #${chosenCartel}.`;
-      } else {
-        // Players who did not choose a cartel enter Watch mode
-        watchedStakes.add(currentStake);
-        renderStakes();
-        document.getElementById("active-player-board").style.display = "none";
-        document.getElementById("watch-only-banner").style.display = "block";
-        document.getElementById("room-msg").textContent = "Watching round (no cartel selected).";
-      }
-    }
-
-    document.getElementById("stakes").onclick = e => {
-      const btn = e.target.closest(".stake-action-btn");
+    stakesContainer.onclick = e => {
+      const btn = e.target.closest(".play-btn");
       if (!btn) return;
-      currentStake = Number(btn.dataset.s);
-      chosenCartel = null;
-      otherPlayersCount = 0;
-      calledNumbers = [];
-      countdownSec = 50;
-      stopCountdown();
+      selectedStake = Number(btn.dataset.stake);
+      selectedCartel = null;
 
-      const isWatchClick = btn.classList.contains("watch");
-      if (isWatchClick) {
-        document.getElementById("lobby-card").style.display = "none";
-        enterRoundRoom();
-        return;
-      }
+      document.getElementById("stakes-screen").style.display = "none";
+      document.getElementById("room-screen").style.display = "none";
+      document.getElementById("cartel-screen").style.display = "block";
+      document.getElementById("cartel-stake-title").textContent = `${selectedStake} ETB — Choose Cartel`;
+      document.getElementById("only-chosen-cartel").style.display = "none";
+      document.getElementById("cartel-status").textContent = "";
 
-      document.getElementById("lobby-card").style.display = "none";
-      document.getElementById("room-view").style.display = "none";
-      document.getElementById("select-view").style.display = "block";
-      document.getElementById("select-title").textContent = `${currentStake} ETB — Cartels (1–500)`;
-      document.getElementById("preview-box").style.display = "none";
-      document.getElementById("select-msg").textContent = "";
-      refreshCountdownUI();
-
-      const grid = document.getElementById("cartel-500-grid");
-      grid.innerHTML = "";
-      for (let i = 1; i <= 500; i++) {
+      const picker = document.getElementById("cartel-picker");
+      picker.innerHTML = "";
+      for (let i = 1; i <= 100; i++) {
         const cBtn = document.createElement("button");
         cBtn.className = "c-btn";
         cBtn.textContent = "#" + i;
         cBtn.onclick = () => {
-          if (chosenCartel === i) {
-            // Unchoose
-            chosenCartel = null;
-            cBtn.classList.remove("blue-selected");
-            document.getElementById("preview-box").style.display = "none";
-            document.getElementById("select-msg").textContent = `Unchosen Cartel #${i}.`;
-            startCountdownIfReady();
-          } else {
-            // Mark only this cartel blue
-            grid.querySelectorAll(".c-btn").forEach(b => b.classList.remove("blue-selected"));
-            cBtn.classList.add("blue-selected");
-            chosenCartel = i;
-            document.getElementById("select-msg").textContent = `Chosen Cartel #${i} (marked blue).`;
-            renderPreviewCard(generateUniqueCartelCard(i, currentStake));
-            startCountdownIfReady();
-          }
+          picker.querySelectorAll(".c-btn").forEach(b => b.classList.remove("chosen"));
+          cBtn.classList.add("chosen");
+          selectedCartel = i;
+          document.getElementById("only-chosen-cartel").style.display = "block";
+          document.getElementById("chosen-cartel-label").textContent = `Cartel #${i}`;
+
+          const nums = getCartelGrid(i, selectedStake);
+          const gridEl = document.getElementById("chosen-only-grid");
+          gridEl.innerHTML = "";
+          nums.forEach(n => {
+            const cell = document.createElement("div");
+            cell.className = "sq";
+            cell.textContent = n;
+            gridEl.appendChild(cell);
+          });
         };
-        grid.appendChild(cBtn);
+        picker.appendChild(cBtn);
       }
     };
 
-    document.getElementById("add-sim-player-btn").onclick = () => {
-      otherPlayersCount += 1;
-      document.getElementById("select-msg").textContent = `Another player joined (${getPlayersWithCartelCount()} players ready).`;
-      startCountdownIfReady();
+    document.getElementById("back-to-stakes").onclick = () => {
+      document.getElementById("cartel-screen").style.display = "none";
+      document.getElementById("stakes-screen").style.display = "block";
     };
 
-    document.getElementById("start-now-btn").onclick = () => {
-      if (getPlayersWithCartelCount() < 2) {
-        document.getElementById("select-msg").textContent = "Need at least 2 players with a cartel before starting.";
-        return;
+    function renderRoomBoards() {
+      // 1-75 board
+      const b75 = document.getElementById("board-1-75");
+      b75.innerHTML = "";
+      for (let n = 1; n <= 75; n++) {
+        const cell = document.createElement("div");
+        cell.className = "n75" + (calledSet.has(n) ? " called" : "");
+        cell.textContent = n;
+        b75.appendChild(cell);
       }
-      enterRoundRoom();
+
+      // Only player's chosen cartel on the right
+      const cGrid = document.getElementById("my-room-cartel-grid");
+      cGrid.innerHTML = "";
+      const nums = getCartelGrid(selectedCartel, selectedStake);
+      nums.forEach(v => {
+        const isMarked = v === "FREE" || calledSet.has(v);
+        const sq = document.createElement("div");
+        sq.className = "sq" + (isMarked ? " marked" : "");
+        sq.textContent = v;
+        cGrid.appendChild(sq);
+      });
+    }
+
+    document.getElementById("go-to-room-btn").onclick = () => {
+      if (!selectedCartel) return;
+      callIndex = -1;
+      calledSet = new Set();
+
+      document.getElementById("cartel-screen").style.display = "none";
+      document.getElementById("room-screen").style.display = "block";
+      document.getElementById("room-header").textContent = `${selectedStake} ETB Room`;
+      document.getElementById("my-room-cartel-title").textContent = `Your Cartel #${selectedCartel}`;
+      document.getElementById("current-call-box").textContent = "-";
+      document.getElementById("room-status").textContent = "";
+      renderRoomBoards();
     };
 
-    document.getElementById("back-lobby-btn").onclick = () => {
-      stopCountdown();
-      document.getElementById("select-view").style.display = "none";
-      document.getElementById("lobby-card").style.display = "block";
+    // Medium box shows ONLY current calling number (replaces previous number)
+    document.getElementById("call-next-btn").onclick = () => {
+      if (callIndex + 1 >= SHARED_CALL_ORDER.length) return;
+      callIndex += 1;
+      const num = SHARED_CALL_ORDER[callIndex];
+      calledSet.add(num);
+      document.getElementById("current-call-box").textContent = num;
+      renderRoomBoards();
     };
 
-    document.getElementById("leave-room-btn").onclick = () => {
-      stopCountdown();
-      document.getElementById("room-view").style.display = "none";
-      document.getElementById("lobby-card").style.display = "block";
+    document.getElementById("exit-room-btn").onclick = () => {
+      document.getElementById("room-screen").style.display = "none";
+      document.getElementById("stakes-screen").style.display = "block";
     };
 
-    document.getElementById("room-call-btn").onclick = () => {
-      if (calledNumbers.length >= 500) return;
-      const used = new Set(calledNumbers);
-      let nextNum;
-      do {
-        nextNum = Math.floor(Math.random() * 500) + 1;
-      } while (used.has(nextNum));
-      calledNumbers.push(nextNum);
-      playCallSound();
-      updateRoomLuckyUI();
-      if (chosenCartel !== null) {
-        applyAutoMark();
-        renderActiveBoard();
-      }
+    // Wallet: Deposit & Withdraw
+    const DEP_INFO = {
+      telebirr: { number: "0953431916", name: "Name: serkalem aray" },
+      cbe: { number: "1000127511447", name: "Name: seraklem araya" }
+    };
+    let depMethod = null;
+    let witMethod = null;
+
+    document.getElementById("open-dep").onclick = () => {
+      document.getElementById("wit-area").style.display = "none";
+      document.getElementById("dep-area").style.display = "block";
+      document.getElementById("dep-acct-card").style.display = "none";
+      document.getElementById("dep-msg").textContent = "";
+      document.querySelectorAll(".dep-pick").forEach(b => b.classList.remove("chosen"));
     };
 
-    document.getElementById("automark-toggle-btn").onclick = () => {
-      autoMark = !autoMark;
-      const btn = document.getElementById("automark-toggle-btn");
-      btn.textContent = "Auto-Mark: " + (autoMark ? "ON" : "OFF");
-      btn.className = "btn sm " + (autoMark ? "green" : "sec");
-      applyAutoMark();
-      renderActiveBoard();
-    };
-
-    // Wallet: Deposit & Withdraw (Deposit requires proof text, does NOT fake instant success)
-    const DEP_ACCOUNTS = {
-      telebirr: { title: "Telebirr Account", number: "0953431916", holder: "serkalem aray" },
-      cbe: { title: "CBE Bank Account", number: "1000127511447", holder: "seraklem araya" }
-    };
-    let activeDepMethod = null;
-    let activeWitMethod = null;
-
-    document.getElementById("dep-btn").onclick = () => {
-      document.getElementById("withdraw-flow").style.display = "none";
-      document.getElementById("deposit-flow").style.display = "block";
-      document.getElementById("dep-acct-box").style.display = "none";
-      document.getElementById("dep-status").textContent = "";
-      document.querySelectorAll(".dep-m").forEach(b => b.classList.remove("blue-selected"));
-    };
-
-    document.getElementById("wit-btn").onclick = () => {
-      document.getElementById("deposit-flow").style.display = "none";
-      document.getElementById("withdraw-flow").style.display = "block";
+    document.getElementById("open-wit").onclick = () => {
+      document.getElementById("dep-area").style.display = "none";
+      document.getElementById("wit-area").style.display = "block";
       document.getElementById("wit-form").style.display = "none";
-      document.getElementById("wit-status").textContent = "";
-      document.querySelectorAll(".wit-m").forEach(b => b.classList.remove("blue-selected"));
+      document.getElementById("wit-msg").textContent = "";
+      document.querySelectorAll(".wit-pick").forEach(b => b.classList.remove("chosen"));
     };
 
-    document.querySelectorAll(".dep-m").forEach(btn => {
+    document.querySelectorAll(".dep-pick").forEach(btn => {
       btn.onclick = () => {
-        document.querySelectorAll(".dep-m").forEach(b => b.classList.remove("blue-selected"));
-        btn.classList.add("blue-selected");
-        activeDepMethod = btn.dataset.m;
-        const info = DEP_ACCOUNTS[activeDepMethod];
-        document.getElementById("dep-method-label").textContent = info.title;
-        document.getElementById("dep-num").textContent = info.number;
-        document.getElementById("dep-holder").textContent = "Name: " + info.holder;
-        document.getElementById("dep-proof").value = "";
-        document.getElementById("dep-status").textContent = "";
-        document.getElementById("dep-acct-box").style.display = "block";
+        document.querySelectorAll(".dep-pick").forEach(b => b.classList.remove("chosen"));
+        btn.classList.add("chosen");
+        depMethod = btn.dataset.m;
+        const info = DEP_INFO[depMethod];
+        document.getElementById("dep-acc-num").textContent = info.number;
+        document.getElementById("dep-acc-name").textContent = info.name;
+        document.getElementById("dep-sms").value = "";
+        document.getElementById("dep-msg").textContent = "";
+        document.getElementById("dep-acct-card").style.display = "block";
       };
     });
 
-    document.getElementById("copy-dep-num").onclick = () => {
-      if (!activeDepMethod) return;
-      const num = DEP_ACCOUNTS[activeDepMethod].number;
+    document.getElementById("copy-acc-btn").onclick = () => {
+      if (!depMethod) return;
+      const num = DEP_INFO[depMethod].number;
       navigator.clipboard?.writeText(num);
-      document.getElementById("dep-status").textContent = "Copied: " + num;
+      document.getElementById("dep-msg").className = "status";
+      document.getElementById("dep-msg").textContent = "Copied: " + num;
     };
 
-    document.getElementById("dep-submit").onclick = () => {
-      const proof = document.getElementById("dep-proof").value.trim();
-      const statusEl = document.getElementById("dep-status");
-      if (!activeDepMethod) {
-        statusEl.className = "msg warn";
-        statusEl.textContent = "Select Telebirr or CBE Bank first.";
+    document.getElementById("send-dep-btn").onclick = () => {
+      const sms = document.getElementById("dep-sms").value.trim();
+      const msgEl = document.getElementById("dep-msg");
+      if (!depMethod || !sms) {
+        msgEl.className = "status err";
+        msgEl.textContent = "Choose a method and paste confirmation text.";
         return;
       }
-      if (!proof) {
-        statusEl.className = "msg warn";
-        statusEl.textContent = "Paste the confirmation message from your payment first.";
-        return;
+      msgEl.className = "status";
+      msgEl.textContent = "Deposit request sent for review.";
+      if (tg && typeof tg.sendData === "function") {
+        tg.sendData(JSON.stringify({
+          type: "deposit_request",
+          method: depMethod,
+          account: DEP_INFO[depMethod].number,
+          proof: sms,
+          user_id: userId
+        }));
       }
-      statusEl.className = "msg";
-      statusEl.textContent = "Proof sent for verification (pending approval).";
-      tg?.sendData?.(JSON.stringify({
-        action: "deposit_proof",
-        method: activeDepMethod,
-        account: DEP_ACCOUNTS[activeDepMethod].number,
-        proof_text: proof
-      }));
     };
 
-    document.querySelectorAll(".wit-m").forEach(btn => {
+    document.querySelectorAll(".wit-pick").forEach(btn => {
       btn.onclick = () => {
-        document.querySelectorAll(".wit-m").forEach(b => b.classList.remove("blue-selected"));
-        btn.classList.add("blue-selected");
-        activeWitMethod = btn.dataset.m;
+        document.querySelectorAll(".wit-pick").forEach(b => b.classList.remove("chosen"));
+        btn.classList.add("chosen");
+        witMethod = btn.dataset.m;
         document.getElementById("wit-form").style.display = "block";
-        document.getElementById("wit-status").textContent = "";
+        document.getElementById("wit-msg").textContent = "";
       };
     });
 
-    document.getElementById("wit-submit").onclick = () => {
-      const amt = Number(document.getElementById("wit-amount").value);
-      const acc = document.getElementById("wit-account").value.trim();
-      const statusEl = document.getElementById("wit-status");
-      if (!activeWitMethod || !amt || amt <= 0 || !acc) {
-        statusEl.className = "msg warn";
-        statusEl.textContent = "Choose method, enter amount, and enter account.";
+    document.getElementById("send-wit-btn").onclick = () => {
+      const amt = Number(document.getElementById("wit-amt").value);
+      const dest = document.getElementById("wit-dest").value.trim();
+      const msgEl = document.getElementById("wit-msg");
+      if (!witMethod || !amt || amt <= 0 || !dest) {
+        msgEl.className = "status err";
+        msgEl.textContent = "Select method, amount, and account.";
         return;
       }
-      statusEl.className = "msg";
-      statusEl.textContent = `Withdraw request (${amt} ETB via ${activeWitMethod}) submitted.`;
-      tg?.sendData?.(JSON.stringify({
-        action: "withdraw",
-        method: activeWitMethod,
-        amount: amt,
-        account: acc
-      }));
+      msgEl.className = "status";
+      msgEl.textContent = "Withdraw request sent.";
+      if (tg && typeof tg.sendData === "function") {
+        tg.sendData(JSON.stringify({
+          type: "withdraw_request",
+          method: witMethod,
+          amount: amt,
+          destination: dest,
+          user_id: userId
+        }));
+      }
     };
 
     // Profile: Phone + Invite Copy/Share
-    const savedPhone = localStorage.getItem("fb_phone_" + uid);
-    if (savedPhone) document.getElementById("p-phone").textContent = "Phone: " + savedPhone;
+    const phoneKey = "firebingo_phone_" + userId;
+    const savedPhone = localStorage.getItem(phoneKey);
+    if (savedPhone) document.getElementById("pr-phone").textContent = "Phone: " + savedPhone;
 
-    document.getElementById("phone-btn").onclick = () => {
+    document.getElementById("pr-phone-btn").onclick = () => {
       if (tg?.requestContact) {
         tg.requestContact((ok, data) => {
           const ph = data?.responseUnsafe?.contact?.phone_number || (ok ? "Shared" : "");
           if (ph) {
-            localStorage.setItem("fb_phone_" + uid, ph);
-            document.getElementById("p-phone").textContent = "Phone: " + ph;
-            document.getElementById("phone-msg").textContent = "Phone saved.";
+            localStorage.setItem(phoneKey, ph);
+            document.getElementById("pr-phone").textContent = "Phone: " + ph;
+            document.getElementById("pr-phone-msg").textContent = "Phone saved.";
           }
         });
       } else {
         const ph = prompt("Enter phone number:");
         if (ph) {
-          localStorage.setItem("fb_phone_" + uid, ph);
-          document.getElementById("p-phone").textContent = "Phone: " + ph;
+          localStorage.setItem(phoneKey, ph);
+          document.getElementById("pr-phone").textContent = "Phone: " + ph;
         }
       }
     };
 
-    const invUrl = `https://t.me/firebingoobot?startapp=ref_${uid}`;
-    document.getElementById("inv-link").textContent = invUrl;
-    document.getElementById("copy-btn").onclick = () => {
-      navigator.clipboard?.writeText(invUrl);
-      document.getElementById("inv-msg").textContent = "Copied!";
+    const inviteUrl = `https://t.me/firebingoobot?startapp=ref_${userId}`;
+    document.getElementById("pr-inv-box").value = inviteUrl;
+    document.getElementById("pr-copy-btn").onclick = () => {
+      navigator.clipboard?.writeText(inviteUrl);
+      document.getElementById("pr-inv-msg").textContent = "Copied!";
     };
-    document.getElementById("share-btn").onclick = () => {
-      const share = `https://t.me/share/url?url=${encodeURIComponent(invUrl)}&text=${encodeURIComponent("Play FireBingo with me!")}`;
-      tg?.openTelegramLink ? tg.openTelegramLink(share) : window.open(share, "_blank");
+    document.getElementById("pr-share-btn").onclick = () => {
+      const link = `https://t.me/share/url?url=${encodeURIComponent(inviteUrl)}&text=${encodeURIComponent("Join FireBingo!")}`;
+      tg?.openTelegramLink ? tg.openTelegramLink(link) : window.open(link, "_blank");
     };
   </script>
 </body>
