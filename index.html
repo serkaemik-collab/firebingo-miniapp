@@ -381,12 +381,15 @@
   <div id="home" class="panel active">
     <div class="card" id="stakes-screen">
       <strong>Select Stake</strong>
-      <div class="sub" style="margin:4px 0 10px;">Tap Play on 10 ETB to pick a cartel (1–500)</div>
+      <div class="sub" style="margin:4px 0 10px;">10 ETB • Needs at least 2 players to start</div>
       <div id="stakes-list">
         <div class="stake-row">
-          <strong>10 ETB</strong>
+          <div>
+            <strong>10 ETB</strong>
+            <div class="sub" id="stake-10-state" style="margin:2px 0 0; font-size:12px;">Waiting for 2 players</div>
+          </div>
           <div class="stake-actions">
-            <button type="button" class="btn sm sec" onclick="openWatchRoom(10)">Watch</button>
+            <button type="button" class="btn sm sec" id="watch-10-btn" style="display:none;" onclick="openWatchRoom(10)">Watch</button>
             <button type="button" class="btn sm" onclick="openPlayLobby(10)">Play</button>
           </div>
         </div>
@@ -397,10 +400,11 @@
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
         <strong id="cartel-stake-title">10 ETB — Cartels 1 to 500</strong>
         <div style="display:flex; gap:6px;">
-          <button type="button" class="btn sm sec" onclick="openWatchRoom(10)">Watch</button>
+          <button type="button" class="btn sm sec" id="cartel-watch-btn" style="display:none;" onclick="openWatchRoom(10)">Watch</button>
           <button type="button" class="btn sm sec" onclick="showScreen('stakes')">Stakes</button>
         </div>
       </div>
+      <div class="sub" id="cartel-players-info" style="margin:6px 0 4px;">Players ready: 0 / 2 minimum</div>
 
       <div class="cartel-picker-grid" id="cartel-picker"></div>
 
@@ -418,12 +422,12 @@
       <div class="room-top">
         <div>
           <strong id="room-header">10 ETB Room</strong>
-          <div class="sub" style="margin:2px 0 0;">Calling lucky numbers &amp; auto-marking your cartel</div>
+          <div class="sub" id="room-sub-info" style="margin:2px 0 0;">Minimum 2 players required to start calling</div>
         </div>
         <button type="button" class="btn sm sec" onclick="exitRoomToCartels()">Lobby</button>
       </div>
 
-      <div class="room-timer-bar" id="room-countdown-bar">Calling Lucky Numbers</div>
+      <div class="room-timer-bar" id="room-countdown-bar">Waiting for 2 players to start...</div>
 
       <div style="display:flex; justify-content:center; margin-bottom:12px;">
         <div class="medium-call-box">
@@ -526,6 +530,7 @@
     const FIREBASE_DB_URL = "https://firebingo-cef9a-default-rtdb.firebaseio.com";
     const ACTIVE_STAKE = 10;
     const TOTAL_CARTELS = 500;
+    const MIN_PLAYERS = 2;
     const CALL_INTERVAL_MS = 3500;
 
     let tg = null;
@@ -612,17 +617,68 @@
 
     let selectedStake = ACTIVE_STAKE;
     let picksMap = {};
+    let verifiedMap = {};
     let myPickedCartel = null;
     let autoMarkEnabled = true;
+    let gameStarted = false;
     let roomSeed = ACTIVE_STAKE * 7919 + 42;
     let roomSequence = buildCallOrder(roomSeed);
-    let calledNumbers = [roomSequence[0]];
-    let currentLuckyNumber = roomSequence[0];
-    let lastCallTimestamp = Date.now();
+    let calledNumbers = [];
+    let currentLuckyNumber = null;
+    let lastCallTimestamp = null;
     let syncInterval = null;
     let callerInterval = null;
     let selectedDepMethod = "telebirr";
     let selectedWitMethod = "Telebirr";
+
+    function getActivePlayerCount() {
+      const ids = new Set();
+      Object.entries(picksMap || {}).forEach(([pid, cNum]) => {
+        if (cNum) ids.add(String(pid));
+      });
+      Object.entries(verifiedMap || {}).forEach(([pid, v]) => {
+        if (v) ids.add(String(pid));
+      });
+      return ids.size;
+    }
+
+    function refreshGameStartStatus() {
+      const count = getActivePlayerCount();
+      if (count >= MIN_PLAYERS) {
+        if (!gameStarted) {
+          gameStarted = true;
+          if (!calledNumbers.length) {
+            calledNumbers = [roomSequence[0]];
+            currentLuckyNumber = roomSequence[0];
+            lastCallTimestamp = Date.now();
+          }
+        }
+      } else {
+        gameStarted = false;
+        calledNumbers = [];
+        currentLuckyNumber = null;
+        lastCallTimestamp = null;
+      }
+
+      const watchStakeBtn = document.getElementById("watch-10-btn");
+      const watchCartelBtn = document.getElementById("cartel-watch-btn");
+      const stakeStateEl = document.getElementById("stake-10-state");
+      const cartelPlayersEl = document.getElementById("cartel-players-info");
+
+      if (watchStakeBtn) watchStakeBtn.style.display = gameStarted ? "inline-block" : "none";
+      if (watchCartelBtn) watchCartelBtn.style.display = gameStarted ? "inline-block" : "none";
+
+      if (stakeStateEl) {
+        stakeStateEl.textContent = gameStarted
+          ? "Game started (" + count + " players) • Watch available"
+          : "Waiting for 2 players (" + count + "/" + MIN_PLAYERS + ")";
+      }
+      if (cartelPlayersEl) {
+        cartelPlayersEl.textContent = gameStarted
+          ? "Game started • Players: " + count
+          : "Players ready: " + count + " / " + MIN_PLAYERS + " minimum to start";
+      }
+    }
 
     function showScreen(screenName) {
       document.getElementById("stakes-screen").style.display = screenName === "stakes" ? "block" : "none";
@@ -640,7 +696,7 @@
         bingoBtn.disabled = false;
         bingoBtn.textContent = "BINGO";
       }
-      if (autoMarkEnabled && grid && checkBingoWin(grid, calledSet)) {
+      if (gameStarted && autoMarkEnabled && grid && checkBingoWin(grid, calledSet)) {
         document.getElementById("room-status").textContent =
           "BINGO! Cartel #" + myPickedCartel + " completed a 5-in-a-row line (Auto-Mark active).";
       }
@@ -692,11 +748,24 @@
     }
 
     function renderWhiteRoom() {
-      const calledSet = new Set(calledNumbers);
+      refreshGameStartStatus();
+      const calledSet = new Set(gameStarted ? calledNumbers : []);
+      const displayCall = gameStarted && currentLuckyNumber ? currentLuckyNumber : "-";
+
       document.getElementById("room-header").textContent = selectedStake + " ETB Room";
-      document.getElementById("current-call-box").textContent = currentLuckyNumber;
-      document.getElementById("room-countdown-bar").textContent =
-        "Calling Lucky Number: " + currentLuckyNumber + " (" + calledNumbers.length + " / 75 Called)";
+      document.getElementById("current-call-box").textContent = displayCall;
+
+      if (!gameStarted) {
+        document.getElementById("room-sub-info").textContent =
+          "Need at least 2 players to start (" + getActivePlayerCount() + "/" + MIN_PLAYERS + ")";
+        document.getElementById("room-countdown-bar").textContent =
+          "Game not started — waiting for 2 players";
+      } else {
+        document.getElementById("room-sub-info").textContent =
+          "Game started • Calling lucky numbers & auto-marking";
+        document.getElementById("room-countdown-bar").textContent =
+          "Calling Lucky Number: " + displayCall + " (" + calledNumbers.length + " / 75 Called)";
+      }
 
       const b75 = document.getElementById("board-1-75");
       b75.innerHTML = "";
@@ -717,7 +786,7 @@
         const grid = getCartelGrid(myPickedCartel, selectedStake);
         let markedCount = 0;
         grid.forEach(val => {
-          const isMarked = autoMarkEnabled && (val === "FREE" || calledSet.has(val));
+          const isMarked = gameStarted && autoMarkEnabled && (val === "FREE" || calledSet.has(val));
           if (isMarked) markedCount++;
           const sq = document.createElement("div");
           sq.className = "sq" + (isMarked ? " marked" : "");
@@ -725,7 +794,10 @@
           cGrid.appendChild(sq);
         });
         updateBingoButtonState(grid, calledSet);
-        if (!autoMarkEnabled) {
+        if (!gameStarted) {
+          document.getElementById("room-status").textContent =
+            "Waiting for at least 2 players before numbers start calling.";
+        } else if (!autoMarkEnabled) {
           document.getElementById("room-status").textContent =
             "Auto-Mark off — tap BINGO when you complete 5 in a row on Cartel #" + myPickedCartel + ".";
         } else if (!checkBingoWin(grid, calledSet)) {
@@ -735,18 +807,42 @@
       } else {
         cartelPanel.style.display = "none";
         updateBingoButtonState(null, calledSet);
-        document.getElementById("room-status").textContent = "Watching live lucky numbers...";
+        document.getElementById("room-status").textContent = gameStarted
+          ? "Watching live started game..."
+          : "Waiting for 2 players to start...";
       }
     }
 
-    async function pushPickToFirebase(cartelNum) {
-      picksMap[userId] = cartelNum;
+    async function pushPlayerStateToFirebase() {
       try {
-        await fetch(FIREBASE_DB_URL + "/rooms/" + selectedStake + "/picks/" + encodeURIComponent(userId) + ".json", {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(cartelNum)
-        });
+        if (myPickedCartel) {
+          await fetch(FIREBASE_DB_URL + "/rooms/" + selectedStake + "/picks/" + encodeURIComponent(userId) + ".json", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(myPickedCartel)
+          });
+        }
+        if (verifiedMap[userId]) {
+          await fetch(FIREBASE_DB_URL + "/rooms/" + selectedStake + "/verified/" + encodeURIComponent(userId) + ".json", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(true)
+          });
+        }
+        if (gameStarted && currentLuckyNumber) {
+          await fetch(FIREBASE_DB_URL + "/rooms/" + selectedStake + "/live.json", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              started: true,
+              seed: roomSeed,
+              sequence: roomSequence,
+              calledList: calledNumbers,
+              currentCall: currentLuckyNumber,
+              lastCallAt: lastCallTimestamp
+            })
+          });
+        }
       } catch (e) {}
     }
 
@@ -755,29 +851,34 @@
         const res = await fetch(FIREBASE_DB_URL + "/rooms/" + selectedStake + ".json", { cache: "no-store" });
         if (!res.ok) return;
         const data = await res.json();
-        if (!data || typeof data !== "object") return;
+        if (!data || typeof data !== "object") {
+          refreshGameStartStatus();
+          return;
+        }
 
         if (data.picks && typeof data.picks === "object") {
-          const remotePicks = data.picks;
-          if (myPickedCartel && !remotePicks[userId]) {
-            remotePicks[userId] = myPickedCartel;
-            pushPickToFirebase(myPickedCartel);
-          }
-          picksMap = remotePicks;
+          picksMap = data.picks;
           if (picksMap[userId]) {
             myPickedCartel = Number(picksMap[userId]);
           }
         }
-
-        if (Array.isArray(data.sequence) && data.sequence.length === 75) {
-          roomSequence = data.sequence.map(Number);
+        if (data.verified && typeof data.verified === "object") {
+          verifiedMap = data.verified;
         }
-        if (Array.isArray(data.calledList) && data.calledList.length > 0) {
-          const remoteCalled = data.calledList.map(Number).filter(n => n >= 1 && n <= 75);
-          if (remoteCalled.length >= calledNumbers.length) {
-            calledNumbers = remoteCalled;
-            currentLuckyNumber = Number(data.currentCall) || calledNumbers[calledNumbers.length - 1];
-            lastCallTimestamp = Number(data.lastCallAt) || lastCallTimestamp;
+
+        refreshGameStartStatus();
+
+        if (gameStarted && data.live && typeof data.live === "object") {
+          if (Array.isArray(data.live.sequence) && data.live.sequence.length === 75) {
+            roomSequence = data.live.sequence.map(Number);
+          }
+          if (Array.isArray(data.live.calledList) && data.live.calledList.length > 0) {
+            const remoteCalled = data.live.calledList.map(Number).filter(n => n >= 1 && n <= 75);
+            if (remoteCalled.length >= calledNumbers.length) {
+              calledNumbers = remoteCalled;
+              currentLuckyNumber = Number(data.live.currentCall) || calledNumbers[calledNumbers.length - 1];
+              lastCallTimestamp = Number(data.live.lastCallAt) || lastCallTimestamp;
+            }
           }
         }
 
@@ -791,7 +892,10 @@
     }
 
     function advanceLocalCallerIfDue() {
+      refreshGameStartStatus();
+      if (!gameStarted) return;
       const now = Date.now();
+      if (!lastCallTimestamp) lastCallTimestamp = now;
       if (calledNumbers.length >= 75) return;
       if (now - lastCallTimestamp < CALL_INTERVAL_MS) return;
 
@@ -805,6 +909,7 @@
       if (document.getElementById("room-screen").style.display !== "none") {
         renderWhiteRoom();
       }
+      pushPlayerStateToFirebase();
     }
 
     function startLiveLoop() {
@@ -819,6 +924,7 @@
       selectedStake = Number(stakeVal || ACTIVE_STAKE);
       document.getElementById("cartel-stake-title").textContent = selectedStake + " ETB — Cartels 1 to 500";
       document.getElementById("cartel-status").textContent = "";
+      refreshGameStartStatus();
       showScreen("cartel");
       renderCartels1To500();
       startLiveLoop();
@@ -826,6 +932,11 @@
 
     function openWatchRoom(stakeVal) {
       selectedStake = Number(stakeVal || ACTIVE_STAKE);
+      refreshGameStartStatus();
+      if (!gameStarted) {
+        document.getElementById("cartel-status").textContent = "Watch is only available after a game starts (2+ players).";
+        return;
+      }
       showScreen("room");
       renderWhiteRoom();
       startLiveLoop();
@@ -848,10 +959,11 @@
 
       myPickedCartel = Number(cartelNum);
       picksMap[userId] = myPickedCartel;
+      refreshGameStartStatus();
       document.getElementById("cartel-status").textContent =
         "Cartel #" + myPickedCartel + " selected. Tap \"verfiy and go the room\" to enter the room.";
       renderCartels1To500();
-      pushPickToFirebase(myPickedCartel);
+      pushPlayerStateToFirebase();
     }
 
     function verifyAndGoRoom() {
@@ -859,7 +971,9 @@
         document.getElementById("cartel-status").textContent = "Choose a cartel first.";
         return;
       }
-      pushPickToFirebase(myPickedCartel);
+      verifiedMap[userId] = true;
+      refreshGameStartStatus();
+      pushPlayerStateToFirebase();
       showScreen("room");
       renderWhiteRoom();
       startLiveLoop();
@@ -871,7 +985,7 @@
     }
 
     function claimBingo() {
-      if (autoMarkEnabled) return;
+      if (autoMarkEnabled || !gameStarted) return;
       if (!myPickedCartel) {
         document.getElementById("room-status").textContent = "Pick a cartel first to claim BINGO.";
         return;
@@ -971,6 +1085,8 @@
         document.getElementById("pr-phone-msg").textContent = "Share your phone number in the bot chat.";
       }
     }
+
+    startLiveLoop();
   </script>
 </body>
 </html>
