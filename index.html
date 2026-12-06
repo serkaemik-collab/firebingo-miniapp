@@ -89,7 +89,7 @@
     .countdown-val {
       font-size: 20px;
       font-weight: 800;
-      color: #60a5fa;
+      color: #ffffff;
     }
     .cartel-picker-grid {
       display: grid;
@@ -109,9 +109,10 @@
       font-size: 12px;
       cursor: pointer;
     }
-    .c-btn.chosen {
-      background: var(--blue);
-      border-color: #93c5fd;
+    .c-btn.white-picked {
+      background: #ffffff;
+      color: #0d1117;
+      border-color: #ffffff;
     }
     .c-btn.taken {
       background: var(--taken);
@@ -407,7 +408,7 @@
       };
     });
 
-    // Shared 1-75 call sequence across all stakes/players
+    // Shared 1-75 call sequence
     const SHARED_CALL_ORDER = (() => {
       const arr = Array.from({ length: 75 }, (_, i) => i + 1);
       for (let i = arr.length - 1; i > 0; i--) {
@@ -419,10 +420,10 @@
 
     let selectedStake = null;
     let selectedCartel = null;
-    let takenCartels = new Set(); // Cartels already taken by other players in the same round
+    let takenInRound = new Set(); // All cartels taken in this round (no two players can share one)
     let otherCartelPlayers = 0;
     let secondsLeft = 50;
-    let timerId = null;
+    let countdownInterval = null;
     let callIndex = -1;
     let calledSet = new Set();
 
@@ -450,19 +451,23 @@
       return grid;
     }
 
-    function totalPlayersInRound() {
+    function getCartelCountForStake(stakeVal) {
+      return stakeVal === 100 ? 200 : 300;
+    }
+
+    function totalPlayersWithCartel() {
       return (selectedCartel !== null ? 1 : 0) + otherCartelPlayers;
     }
 
-    function stopTimer() {
-      if (timerId) {
-        clearInterval(timerId);
-        timerId = null;
+    function clearCountdownInterval() {
+      if (countdownInterval !== null) {
+        clearInterval(countdownInterval);
+        countdownInterval = null;
       }
     }
 
-    function updateCountdownLabel() {
-      const count = totalPlayersInRound();
+    function updateCountdownText() {
+      const count = totalPlayersWithCartel();
       document.getElementById("players-joined-label").textContent = `Players with cartel: ${count} / 2 needed`;
       const disp = document.getElementById("countdown-display");
       if (count >= 2) {
@@ -472,24 +477,25 @@
       }
     }
 
-    function syncCountdownState() {
-      stopTimer();
-      if (totalPlayersInRound() < 2) {
+    function ensureCountdownRunning() {
+      const count = totalPlayersWithCartel();
+      updateCountdownText();
+      if (count < 2) {
+        clearCountdownInterval();
         secondsLeft = 50;
-        updateCountdownLabel();
+        updateCountdownText();
         return;
       }
-      secondsLeft = 50;
-      updateCountdownLabel();
-      timerId = setInterval(() => {
+      if (countdownInterval !== null) return;
+      countdownInterval = setInterval(() => {
         secondsLeft -= 1;
-        updateCountdownLabel();
+        updateCountdownText();
         if (secondsLeft <= 0) {
-          stopTimer();
+          clearCountdownInterval();
           if (selectedCartel !== null) {
             enterRoomScreen();
           } else {
-            document.getElementById("cartel-status").textContent = "Countdown finished! Pick an available cartel to enter the room.";
+            document.getElementById("cartel-status").textContent = "Countdown finished! Pick a cartel to enter the room.";
           }
         }
       }, 1000);
@@ -498,21 +504,29 @@
     function renderCartelButtons() {
       const picker = document.getElementById("cartel-picker");
       picker.innerHTML = "";
-      for (let i = 1; i <= 100; i++) {
-        const isTakenByOther = takenCartels.has(i) && selectedCartel !== i;
-        const isChosenByMe = selectedCartel === i;
+      const maxCartels = getCartelCountForStake(selectedStake);
+      for (let i = 1; i <= maxCartels; i++) {
+        const isMyPick = selectedCartel === i;
+        const isTakenByOther = takenInRound.has(i) && !isMyPick;
         const cBtn = document.createElement("button");
-        cBtn.className = "c-btn" + (isChosenByMe ? " chosen" : "") + (isTakenByOther ? " taken" : "");
-        cBtn.textContent = isTakenByOther ? `#${i} X` : `#${i}`;
+        cBtn.className = "c-btn" + (isMyPick ? " white-picked" : "") + (isTakenByOther ? " taken" : "");
+        cBtn.textContent = isTakenByOther ? `#${i} Taken` : `#${i}`;
         cBtn.disabled = isTakenByOther;
         cBtn.onclick = () => {
           if (isTakenByOther) return;
-          if (selectedCartel === i) {
+          if (isMyPick) {
+            // Unchoose
+            takenInRound.delete(i);
             selectedCartel = null;
             document.getElementById("only-chosen-cartel").style.display = "none";
             document.getElementById("cartel-status").textContent = `Unchosen Cartel #${i}.`;
           } else {
+            // Release previous pick if switching cartels, then lock this one
+            if (selectedCartel !== null) {
+              takenInRound.delete(selectedCartel);
+            }
             selectedCartel = i;
+            takenInRound.add(i);
             document.getElementById("only-chosen-cartel").style.display = "block";
             document.getElementById("chosen-cartel-label").textContent = `Cartel #${i}`;
             const nums = getCartelGrid(i, selectedStake);
@@ -524,10 +538,10 @@
               cell.textContent = n;
               gridEl.appendChild(cell);
             });
-            document.getElementById("cartel-status").textContent = `Chosen Cartel #${i}.`;
+            document.getElementById("cartel-status").textContent = `Cartel #${i} selected (marked white & locked for this round).`;
           }
           renderCartelButtons();
-          syncCountdownState();
+          ensureCountdownRunning();
         };
         picker.appendChild(cBtn);
       }
@@ -547,10 +561,10 @@
       if (!btn) return;
       selectedStake = Number(btn.dataset.stake);
       selectedCartel = null;
-      takenCartels = new Set();
+      takenInRound = new Set();
       otherCartelPlayers = 0;
       secondsLeft = 50;
-      stopTimer();
+      clearCountdownInterval();
 
       document.getElementById("stakes-screen").style.display = "none";
       document.getElementById("room-screen").style.display = "none";
@@ -558,26 +572,26 @@
       document.getElementById("cartel-stake-title").textContent = `${selectedStake} ETB — Choose Cartel`;
       document.getElementById("only-chosen-cartel").style.display = "none";
       document.getElementById("cartel-status").textContent = "";
-      updateCountdownLabel();
+      updateCountdownText();
       renderCartelButtons();
     };
 
     document.getElementById("add-other-player-btn").onclick = () => {
       otherCartelPlayers += 1;
-      // Mark a random unchosen cartel as taken by another player in this round
-      for (let attempt = 0; attempt < 200; attempt++) {
-        const cand = Math.floor(Math.random() * 100) + 1;
-        if (cand !== selectedCartel && !takenCartels.has(cand)) {
-          takenCartels.add(cand);
+      const maxCartels = getCartelCountForStake(selectedStake);
+      for (let attempt = 0; attempt < 500; attempt++) {
+        const candidate = Math.floor(Math.random() * maxCartels) + 1;
+        if (!takenInRound.has(candidate)) {
+          takenInRound.add(candidate);
           break;
         }
       }
       renderCartelButtons();
-      syncCountdownState();
+      ensureCountdownRunning();
     };
 
     document.getElementById("back-to-stakes").onclick = () => {
-      stopTimer();
+      clearCountdownInterval();
       document.getElementById("cartel-screen").style.display = "none";
       document.getElementById("stakes-screen").style.display = "block";
     };
@@ -606,7 +620,7 @@
 
     function enterRoomScreen() {
       if (!selectedCartel) return;
-      stopTimer();
+      clearCountdownInterval();
       callIndex = -1;
       calledSet = new Set();
 
@@ -624,7 +638,6 @@
       enterRoomScreen();
     };
 
-    // Medium box shows ONLY current calling number (replaces previous number)
     document.getElementById("call-next-btn").onclick = () => {
       if (callIndex + 1 >= SHARED_CALL_ORDER.length) return;
       callIndex += 1;
@@ -635,7 +648,7 @@
     };
 
     document.getElementById("exit-room-btn").onclick = () => {
-      stopTimer();
+      clearCountdownInterval();
       document.getElementById("room-screen").style.display = "none";
       document.getElementById("stakes-screen").style.display = "block";
     };
@@ -653,7 +666,7 @@
       document.getElementById("dep-area").style.display = "block";
       document.getElementById("dep-acct-card").style.display = "none";
       document.getElementById("dep-msg").textContent = "";
-      document.querySelectorAll(".dep-pick").forEach(b => b.classList.remove("chosen"));
+      document.querySelectorAll(".dep-pick").forEach(b => b.classList.remove("white-picked"));
     };
 
     document.getElementById("open-wit").onclick = () => {
@@ -661,13 +674,13 @@
       document.getElementById("wit-area").style.display = "block";
       document.getElementById("wit-form").style.display = "none";
       document.getElementById("wit-msg").textContent = "";
-      document.querySelectorAll(".wit-pick").forEach(b => b.classList.remove("chosen"));
+      document.querySelectorAll(".wit-pick").forEach(b => b.classList.remove("white-picked"));
     };
 
     document.querySelectorAll(".dep-pick").forEach(btn => {
       btn.onclick = () => {
-        document.querySelectorAll(".dep-pick").forEach(b => b.classList.remove("chosen"));
-        btn.classList.add("chosen");
+        document.querySelectorAll(".dep-pick").forEach(b => b.classList.remove("white-picked"));
+        btn.classList.add("white-picked");
         depMethod = btn.dataset.m;
         const info = DEP_INFO[depMethod];
         document.getElementById("dep-acc-num").textContent = info.number;
@@ -709,8 +722,8 @@
 
     document.querySelectorAll(".wit-pick").forEach(btn => {
       btn.onclick = () => {
-        document.querySelectorAll(".wit-pick").forEach(b => b.classList.remove("chosen"));
-        btn.classList.add("chosen");
+        document.querySelectorAll(".wit-pick").forEach(b => b.classList.remove("white-picked"));
+        btn.classList.add("white-picked");
         witMethod = btn.dataset.m;
         document.getElementById("wit-form").style.display = "block";
         document.getElementById("wit-msg").textContent = "";
