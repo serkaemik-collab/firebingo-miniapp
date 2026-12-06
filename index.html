@@ -55,11 +55,17 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
       padding: 12px;
       border-radius: 12px;
       background: var(--card-2);
       border: 1px solid var(--border);
       margin-bottom: 10px;
+    }
+    .stake-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
     }
     .btn {
       border: none;
@@ -86,7 +92,7 @@
       flex-wrap: wrap;
     }
     .countdown-val {
-      font-size: 22px;
+      font-size: 20px;
       font-weight: 800;
       color: #4ade80;
     }
@@ -330,25 +336,31 @@
   <div id="home" class="panel active">
     <div class="card" id="stakes-screen">
       <strong>Select Stake</strong>
-      <div class="sub" style="margin:4px 0 10px;">Tap Play on 10 ETB</div>
+      <div class="sub" style="margin:4px 0 10px;">Tap Play on 10 ETB to pick a cartel, or Watch to view the live room</div>
       <div id="stakes-list">
         <div class="stake-row">
           <strong>10 ETB</strong>
-          <button type="button" class="btn sm play-btn" data-stake="10">Play</button>
+          <div class="stake-actions">
+            <button type="button" class="btn sm sec watch-btn" data-stake="10">Watch</button>
+            <button type="button" class="btn sm play-btn" data-stake="10">Play</button>
+          </div>
         </div>
       </div>
     </div>
 
     <div class="card" id="cartel-screen" style="display:none;">
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
         <strong id="cartel-stake-title">10 ETB — Choose Cartel</strong>
-        <button type="button" class="btn sm sec" id="back-to-stakes">Stakes</button>
+        <div style="display:flex; gap:6px;">
+          <button type="button" class="btn sm sec" id="cartel-watch-btn">Watch</button>
+          <button type="button" class="btn sm sec" id="back-to-stakes">Stakes</button>
+        </div>
       </div>
 
       <div class="countdown-banner">
         <div>
-          <div class="sub" id="players-joined-label" style="margin:0;">Verified players: 0 / 2 minimum</div>
-          <div class="countdown-val" id="countdown-display">Shared Caller Ready</div>
+          <div class="sub" id="players-joined-label" style="margin:0;">Synced Room Caller</div>
+          <div class="countdown-val" id="countdown-display">Connecting...</div>
         </div>
         <button type="button" class="btn sm sec" id="reset-round-btn" title="Start fresh round">New Round</button>
       </div>
@@ -369,12 +381,12 @@
       <div class="room-top">
         <div>
           <strong id="room-header">10 ETB Room</strong>
-          <div class="sub" style="margin:2px 0 0;">Shared lucky numbers call automatically and mark your cartel</div>
+          <div class="sub" style="margin:2px 0 0;">Live synced lucky numbers &amp; auto-marked cartel</div>
         </div>
         <button type="button" class="btn sm sec" id="exit-room-btn">Lobby</button>
       </div>
 
-      <div class="room-timer-bar" id="room-countdown-bar">Shared Lucky Numbers Calling Together</div>
+      <div class="room-timer-bar" id="room-countdown-bar">Syncing Lucky Numbers...</div>
 
       <div style="display:flex; justify-content:center; margin-bottom:12px;">
         <div class="medium-call-box">
@@ -500,12 +512,11 @@
       });
 
       const ACTIVE_STAKE = 10;
-      const MIN_VERIFIED_PLAYERS = 2;
-      const CALL_INTERVAL_MS = 3000;
+      const CALL_INTERVAL_MS = 3500;
 
-      function buildSharedCallOrder(seedVal) {
+      function buildCallSequence(seedVal) {
         const arr = Array.from({ length: 75 }, (_, i) => i + 1);
-        let s = Number(seedVal) || 123456;
+        let s = Number(seedVal) || 107961;
         for (let i = arr.length - 1; i > 0; i--) {
           s = (s * 1664525 + 1013904223) % 4294967296;
           const j = s % (i + 1);
@@ -516,76 +527,116 @@
 
       let selectedStake = null;
       let currentRoomData = null;
-      let pollInterval = null;
-      let uiTickInterval = null;
+      let syncTimer = null;
       let selectedDepMethod = "telebirr";
       let selectedWitMethod = "Telebirr";
+      let isWritingRoom = false;
 
       function defaultRoom(stakeVal) {
+        const seed = stakeVal * 7919 + 42;
+        const seq = buildCallSequence(seed);
         return {
           stake: stakeVal,
-          seed: stakeVal * 7919 + 42,
-          roundStartTime: Date.now(),
+          seed: seed,
+          sequence: seq,
+          calledList: [seq[0]],
+          currentCall: seq[0],
+          lastCallAt: Date.now(),
           picks: {},
           verified: {}
         };
       }
 
-      function localStorageKey(stakeVal) {
-        return "firebingo_shared_room_" + stakeVal;
-      }
-
       function normalizeRoom(stakeVal, data) {
         const base = defaultRoom(stakeVal);
-        const merged = Object.assign(base, data || {});
-        if (!merged.seed) merged.seed = stakeVal * 7919 + 42;
-        if (!merged.roundStartTime) merged.roundStartTime = Date.now();
-        merged.picks = merged.picks && typeof merged.picks === "object" ? merged.picks : {};
-        merged.verified = merged.verified && typeof merged.verified === "object" ? merged.verified : {};
-        return merged;
+        if (!data || typeof data !== "object") return base;
+        const seed = Number(data.seed) || base.seed;
+        const sequence = Array.isArray(data.sequence) && data.sequence.length === 75
+          ? data.sequence.map(Number)
+          : buildCallSequence(seed);
+        const rawCalled = Array.isArray(data.calledList) && data.calledList.length
+          ? data.calledList.map(Number).filter(n => n >= 1 && n <= 75)
+          : [sequence[0]];
+        const calledList = rawCalled.length ? rawCalled : [sequence[0]];
+        const currentCall = Number(data.currentCall) || calledList[calledList.length - 1];
+        const lastCallAt = Number(data.lastCallAt) || Date.now();
+        return {
+          stake: stakeVal,
+          seed: seed,
+          sequence: sequence,
+          calledList: calledList,
+          currentCall: currentCall,
+          lastCallAt: lastCallAt,
+          picks: data.picks && typeof data.picks === "object" ? data.picks : {},
+          verified: data.verified && typeof data.verified === "object" ? data.verified : {}
+        };
       }
 
-      async function readRoom(stakeVal) {
-        let sharedRoom = null;
-        try {
-          const res = await fetch(`${FIREBASE_DB_URL}/rooms/${stakeVal}.json`, { cache: "no-store" });
-          if (res.ok) {
-            const data = await res.json();
-            if (data && typeof data === "object") {
-              sharedRoom = normalizeRoom(stakeVal, data);
-            }
-          }
-        } catch (e) {}
-
-        if (!sharedRoom) {
-          try {
-            const raw = localStorage.getItem(localStorageKey(stakeVal));
-            if (raw) {
-              sharedRoom = normalizeRoom(stakeVal, JSON.parse(raw));
-            }
-          } catch (e) {}
-        }
-
-        if (!sharedRoom) {
-          sharedRoom = defaultRoom(stakeVal);
-          await writeRoom(stakeVal, sharedRoom);
-        } else {
-          try { localStorage.setItem(localStorageKey(stakeVal), JSON.stringify(sharedRoom)); } catch (e) {}
-        }
-        return sharedRoom;
+      async function fetchFirebaseRoom(stakeVal) {
+        const res = await fetch(`${FIREBASE_DB_URL}/rooms/${stakeVal}.json`, { cache: "no-store" });
+        if (!res.ok) throw new Error("Firebase read failed");
+        return await res.json();
       }
 
-      async function writeRoom(stakeVal, roomObj) {
-        const normalized = normalizeRoom(stakeVal, roomObj);
-        try { localStorage.setItem(localStorageKey(stakeVal), JSON.stringify(normalized)); } catch (e) {}
-        currentRoomData = normalized;
+      async function saveFirebaseRoom(stakeVal, roomObj) {
+        isWritingRoom = true;
         try {
           await fetch(`${FIREBASE_DB_URL}/rooms/${stakeVal}.json`, {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(normalized)
+            body: JSON.stringify(roomObj)
           });
-        } catch (e) {}
+        } finally {
+          isWritingRoom = false;
+        }
+      }
+
+      function computeNextRoomIfDue(room) {
+        const now = Date.now();
+        if (room.calledList.length >= 75) return null;
+        if (now - room.lastCallAt < CALL_INTERVAL_MS) return null;
+
+        const nextNum = room.sequence[room.calledList.length];
+        if (!nextNum || room.calledList.includes(nextNum)) {
+          const remaining = room.sequence.find(n => !room.calledList.includes(n));
+          if (!remaining) return null;
+          return Object.assign({}, room, {
+            calledList: room.calledList.concat(remaining),
+            currentCall: remaining,
+            lastCallAt: now
+          });
+        }
+
+        return Object.assign({}, room, {
+          calledList: room.calledList.concat(nextNum),
+          currentCall: nextNum,
+          lastCallAt: now
+        });
+      }
+
+      async function pollAndSyncRoom(stakeVal) {
+        if (isWritingRoom) return currentRoomData;
+        try {
+          const raw = await fetchFirebaseRoom(stakeVal);
+          let room = normalizeRoom(stakeVal, raw);
+          if (!raw || typeof raw !== "object") {
+            await saveFirebaseRoom(stakeVal, room);
+          }
+          const advanced = computeNextRoomIfDue(room);
+          if (advanced) {
+            room = advanced;
+            await saveFirebaseRoom(stakeVal, room);
+          }
+          currentRoomData = room;
+          return room;
+        } catch (err) {
+          if (!currentRoomData) {
+            currentRoomData = defaultRoom(stakeVal);
+          }
+          const advanced = computeNextRoomIfDue(currentRoomData);
+          if (advanced) currentRoomData = advanced;
+          return currentRoomData;
+        }
       }
 
       function getCartelGrid(cartelNum, stakeVal) {
@@ -616,38 +667,21 @@
         return stakeVal === 100 ? 200 : 300;
       }
 
-      function getRoomCallState(room) {
-        const verifiedCount = Object.keys((room && room.verified) || {}).length;
-        const startTs = Number((room && room.roundStartTime) || Date.now());
-        const elapsed = Math.max(0, Date.now() - startTs);
-        const order = buildSharedCallOrder((room && room.seed) || 123456);
-        const countCalled = Math.min(75, Math.floor(elapsed / CALL_INTERVAL_MS) + 1);
-        const calledList = order.slice(0, countCalled);
-        const currentCall = calledList[calledList.length - 1];
-        const msIntoSlot = elapsed % CALL_INTERVAL_MS;
-        const nextInSec = Math.max(1, Math.ceil((CALL_INTERVAL_MS - msIntoSlot) / 1000));
-        return {
-          verifiedCount,
-          calledList,
-          currentCall,
-          countCalled,
-          nextInSec
-        };
-      }
+      function openRoomView(room) {
+        const activeRoom = room || currentRoomData || defaultRoom(selectedStake || ACTIVE_STAKE);
+        const myCartel = activeRoom.picks ? activeRoom.picks[userId] : null;
+        const calledList = activeRoom.calledList || [activeRoom.currentCall];
+        const calledSet = new Set(calledList);
+        const currentNumber = activeRoom.currentCall || calledList[calledList.length - 1] || "-";
 
-      function openRoomView(room, callState) {
-        const myCartel = room && room.picks ? room.picks[userId] : null;
         document.getElementById("stakes-screen").style.display = "none";
         document.getElementById("cartel-screen").style.display = "none";
         document.getElementById("room-screen").style.display = "block";
-        document.getElementById("room-header").textContent = `${selectedStake} ETB Room`;
-
-        const activeState = callState || getRoomCallState(room);
-        const calledSet = new Set(activeState.calledList);
+        document.getElementById("room-header").textContent = `${selectedStake || ACTIVE_STAKE} ETB Room`;
 
         document.getElementById("room-countdown-bar").textContent =
-          `Called: ${activeState.countCalled}/75 • Next lucky number in ${activeState.nextInSec}s`;
-        document.getElementById("current-call-box").textContent = activeState.currentCall;
+          `Live Call #${currentNumber} • ${calledList.length} / 75 Called`;
+        document.getElementById("current-call-box").textContent = currentNumber;
 
         const b75 = document.getElementById("board-1-75");
         b75.innerHTML = "";
@@ -665,7 +699,7 @@
           cartelPanel.style.display = "block";
           document.getElementById("my-room-cartel-title").textContent = `Your Cartel #${myCartel} (Auto-Marked)`;
           let markedCount = 0;
-          getCartelGrid(myCartel, selectedStake).forEach(v => {
+          getCartelGrid(myCartel, selectedStake || ACTIVE_STAKE).forEach(v => {
             const isMarked = v === "FREE" || calledSet.has(v);
             if (isMarked) markedCount++;
             const sq = document.createElement("div");
@@ -677,7 +711,7 @@
             `Auto-marked spots on Cartel #${myCartel}: ${markedCount} / 25`;
         } else {
           cartelPanel.style.display = "none";
-          document.getElementById("room-status").textContent = "";
+          document.getElementById("room-status").textContent = "Watching live lucky numbers...";
         }
       }
 
@@ -690,11 +724,11 @@
           if (pid !== userId && cNum) takenByOthers.add(Number(cNum));
         });
 
-        const callState = getRoomCallState(room);
+        const calledCount = (room.calledList && room.calledList.length) || 1;
         document.getElementById("players-joined-label").textContent =
-          `Verified players: ${callState.verifiedCount} / ${MIN_VERIFIED_PLAYERS} minimum`;
+          `Verified players: ${Object.keys(room.verified || {}).length}`;
         document.getElementById("countdown-display").textContent =
-          `Calling #${callState.currentCall} (${callState.countCalled}/75)`;
+          `Live #${room.currentCall} (${calledCount}/75)`;
 
         const picker = document.getElementById("cartel-picker");
         picker.innerHTML = "";
@@ -732,7 +766,7 @@
         }
 
         if (document.getElementById("room-screen").style.display !== "none") {
-          openRoomView(room, callState);
+          openRoomView(room);
         }
       }
 
@@ -740,10 +774,10 @@
         if (currentRoomData && currentRoomData.picks && currentRoomData.picks[userId]) {
           return;
         }
-        const room = await readRoom(selectedStake);
+        const room = await pollAndSyncRoom(selectedStake);
         if (room.picks && room.picks[userId]) {
           renderAllFromRoom(room);
-          openRoomView(room, getRoomCallState(room));
+          openRoomView(room);
           return;
         }
         const takenByOther = Object.entries(room.picks || {}).some(
@@ -756,48 +790,60 @@
         }
         room.picks = room.picks || {};
         room.picks[userId] = cartelNum;
-        await writeRoom(selectedStake, room);
-        renderAllFromRoom(room);
-        openRoomView(room, getRoomCallState(room));
-      }
-
-      async function syncRoomNow() {
-        if (!selectedStake) return;
-        const room = await readRoom(selectedStake);
+        await saveFirebaseRoom(selectedStake, room);
         currentRoomData = room;
         renderAllFromRoom(room);
+        openRoomView(room);
       }
 
-      function startSyncLoops() {
-        stopSyncLoops();
-        syncRoomNow();
-        pollInterval = setInterval(syncRoomNow, 1500);
-        uiTickInterval = setInterval(() => {
-          if (currentRoomData) renderAllFromRoom(currentRoomData);
-        }, 500);
+      async function syncTick() {
+        if (!selectedStake) return;
+        const room = await pollAndSyncRoom(selectedStake);
+        renderAllFromRoom(room);
       }
 
-      function stopSyncLoops() {
-        if (pollInterval) clearInterval(pollInterval);
-        if (uiTickInterval) clearInterval(uiTickInterval);
-        pollInterval = null;
-        uiTickInterval = null;
+      function startSyncLoop(stakeVal) {
+        stopSyncLoop();
+        selectedStake = stakeVal;
+        syncTick();
+        syncTimer = setInterval(syncTick, 1200);
+      }
+
+      function stopSyncLoop() {
+        if (syncTimer) clearInterval(syncTimer);
+        syncTimer = null;
       }
 
       document.querySelectorAll(".play-btn").forEach(btn => {
         btn.addEventListener("click", () => {
-          selectedStake = Number(btn.dataset.stake || ACTIVE_STAKE);
+          const stakeVal = Number(btn.dataset.stake || ACTIVE_STAKE);
           document.getElementById("stakes-screen").style.display = "none";
           document.getElementById("room-screen").style.display = "none";
           document.getElementById("cartel-screen").style.display = "block";
-          document.getElementById("cartel-stake-title").textContent = `${selectedStake} ETB — Choose Cartel`;
+          document.getElementById("cartel-stake-title").textContent = `${stakeVal} ETB — Choose Cartel`;
           document.getElementById("cartel-status").textContent = "";
-          startSyncLoops();
+          startSyncLoop(stakeVal);
         });
       });
 
+      document.querySelectorAll(".watch-btn").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          const stakeVal = Number(btn.dataset.stake || ACTIVE_STAKE);
+          startSyncLoop(stakeVal);
+          const room = await pollAndSyncRoom(stakeVal);
+          openRoomView(room);
+        });
+      });
+
+      document.getElementById("cartel-watch-btn").addEventListener("click", async () => {
+        const stakeVal = selectedStake || ACTIVE_STAKE;
+        startSyncLoop(stakeVal);
+        const room = await pollAndSyncRoom(stakeVal);
+        openRoomView(room);
+      });
+
       document.getElementById("back-to-stakes").addEventListener("click", () => {
-        stopSyncLoops();
+        stopSyncLoop();
         selectedStake = null;
         document.getElementById("cartel-screen").style.display = "none";
         document.getElementById("room-screen").style.display = "none";
@@ -806,10 +852,20 @@
 
       document.getElementById("reset-round-btn").addEventListener("click", async () => {
         if (!selectedStake) return;
-        const fresh = defaultRoom(selectedStake);
-        fresh.seed = Math.floor(Math.random() * 900000) + 100000;
-        fresh.roundStartTime = Date.now();
-        await writeRoom(selectedStake, fresh);
+        const seed = Math.floor(Math.random() * 900000) + 100000;
+        const seq = buildCallSequence(seed);
+        const fresh = {
+          stake: selectedStake,
+          seed: seed,
+          sequence: seq,
+          calledList: [seq[0]],
+          currentCall: seq[0],
+          lastCallAt: Date.now(),
+          picks: {},
+          verified: {}
+        };
+        await saveFirebaseRoom(selectedStake, fresh);
+        currentRoomData = fresh;
         document.getElementById("cartel-status").textContent = "Started a fresh shared round.";
         renderAllFromRoom(fresh);
       });
@@ -820,7 +876,7 @@
       });
 
       document.getElementById("go-to-room-btn").addEventListener("click", async () => {
-        const room = await readRoom(selectedStake);
+        const room = await pollAndSyncRoom(selectedStake);
         const myCartel = room.picks && room.picks[userId];
         if (!myCartel) {
           document.getElementById("cartel-status").textContent = "Choose a cartel first.";
@@ -828,10 +884,10 @@
         }
         room.verified = room.verified || {};
         room.verified[userId] = true;
-
-        await writeRoom(selectedStake, room);
+        await saveFirebaseRoom(selectedStake, room);
+        currentRoomData = room;
         renderAllFromRoom(room);
-        openRoomView(room, getRoomCallState(room));
+        openRoomView(room);
       });
 
       document.getElementById("open-dep").addEventListener("click", () => {
