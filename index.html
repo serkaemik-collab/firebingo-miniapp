@@ -87,9 +87,9 @@
       flex-wrap: wrap;
     }
     .countdown-val {
-      font-size: 20px;
+      font-size: 22px;
       font-weight: 800;
-      color: #ffffff;
+      color: #4ade80;
     }
     .cartel-picker-grid {
       display: grid;
@@ -157,14 +157,14 @@
     }
     .room-timer-bar {
       text-align: center;
-      padding: 8px 10px;
+      padding: 9px 10px;
       border-radius: 10px;
       background: var(--card-2);
       border: 1px solid var(--border);
       margin-bottom: 12px;
       font-weight: 800;
       font-size: 15px;
-      color: #93c5fd;
+      color: #4ade80;
     }
     .medium-call-box {
       width: 110px;
@@ -418,6 +418,9 @@
       };
     });
 
+    // Stakes (10, 30, 50, 100 ETB)
+    const BACKUP_STAKES = [10, 30, 50, 100];
+
     // Shared 1-75 call sequence
     const SHARED_CALL_ORDER = (() => {
       const arr = Array.from({ length: 75 }, (_, i) => i + 1);
@@ -432,6 +435,7 @@
     function getRoundState(stakeVal) {
       if (!roundStateByStake[stakeVal]) {
         roundStateByStake[stakeVal] = {
+          stake: stakeVal,
           selectedCartel: null,
           takenCartels: new Set(),
           otherPlayers: 0,
@@ -476,40 +480,56 @@
       return stakeVal === 100 ? 200 : 300;
     }
 
-    function getPlayersWithCartel(st) {
+    function getPlayersCount(st) {
       return (st.selectedCartel !== null ? 1 : 0) + st.otherPlayers;
     }
 
-    function stopStakeTimer(st) {
-      if (st.timerId !== null) {
-        clearInterval(st.timerId);
-        st.timerId = null;
-      }
-    }
+    function updateTimerDisplays(st) {
+      if (selectedStake !== st.stake) return;
+      const count = getPlayersCount(st);
+      const joinedEl = document.getElementById("players-joined-label");
+      const dispEl = document.getElementById("countdown-display");
+      const roomBarEl = document.getElementById("room-countdown-bar");
 
-    function stopAutoCaller(st) {
-      if (st.autoCallId !== null) {
-        clearInterval(st.autoCallId);
-        st.autoCallId = null;
+      if (joinedEl) {
+        joinedEl.textContent = `Players with cartel: ${count} / 2 needed`;
+      }
+
+      if (st.liveStarted) {
+        if (dispEl) dispEl.textContent = "LIVE CALLING";
+        if (roomBarEl) roomBarEl.textContent = "Round Live — Lucky Numbers Calling Automatically";
+        return;
+      }
+
+      if (count >= 2) {
+        if (dispEl) dispEl.textContent = `${st.secondsLeft}s`;
+        if (roomBarEl) roomBarEl.textContent = `Starts in: ${st.secondsLeft}s`;
+      } else {
+        if (dispEl) dispEl.textContent = "Waiting (50s)";
+        if (roomBarEl) roomBarEl.textContent = "Waiting for 2+ players (50s)";
       }
     }
 
     function callNextLuckyNumberForStake(st) {
       if (st.callIndex + 1 >= SHARED_CALL_ORDER.length) {
-        stopAutoCaller(st);
+        if (st.autoCallId !== null) {
+          clearInterval(st.autoCallId);
+          st.autoCallId = null;
+        }
         return;
       }
       st.callIndex += 1;
       const num = SHARED_CALL_ORDER[st.callIndex];
       st.calledSet.add(num);
-      if (selectedStake === st._stakeVal) {
+      if (selectedStake === st.stake) {
         document.getElementById("current-call-box").textContent = num;
         renderRoomBoards();
       }
     }
 
-    function beginAutoCalling(st) {
+    function startAutoCalling(st) {
       st.liveStarted = true;
+      updateTimerDisplays(st);
       if (st.autoCallId !== null) return;
       if (st.callIndex === -1) {
         callNextLuckyNumberForStake(st);
@@ -519,49 +539,46 @@
       }, 3000);
     }
 
-    function renderCountdownUI(st) {
-      const count = getPlayersWithCartel(st);
-      document.getElementById("players-joined-label").textContent = `Players with cartel: ${count} / 2 needed`;
-      const disp = document.getElementById("countdown-display");
-      const roomBar = document.getElementById("room-countdown-bar");
+    function ensureTwoPlayerCountdown(st) {
+      const count = getPlayersCount(st);
 
       if (st.liveStarted) {
-        disp.textContent = "LIVE CALLING";
-        if (roomBar) roomBar.textContent = "Round Live — Lucky Numbers Calling Automatically";
+        updateTimerDisplays(st);
         return;
       }
 
-      if (count >= 2) {
-        disp.textContent = `${st.secondsLeft}s`;
-        if (roomBar) roomBar.textContent = `Countdown: ${st.secondsLeft}s (Lucky numbers auto-start at 0s)`;
-      } else {
-        disp.textContent = "Waiting (50s)";
-        if (roomBar) roomBar.textContent = "Waiting for 2+ players (50s)";
-      }
-    }
-
-    function syncCountdownForStake(st) {
-      if (st.liveStarted) {
-        renderCountdownUI(st);
-        return;
-      }
-      const count = getPlayersWithCartel(st);
+      // Fewer than 2 players -> stop & reset to 50s
       if (count < 2) {
-        stopStakeTimer(st);
+        if (st.timerId !== null) {
+          clearInterval(st.timerId);
+          st.timerId = null;
+        }
         st.secondsLeft = 50;
-        renderCountdownUI(st);
+        updateTimerDisplays(st);
         return;
       }
-      renderCountdownUI(st);
+
+      // 2+ players -> render immediately and start 1-second tick if not running
+      updateTimerDisplays(st);
       if (st.timerId !== null) return;
+
       st.timerId = setInterval(() => {
-        st.secondsLeft -= 1;
-        renderCountdownUI(st);
-        if (st.secondsLeft <= 0) {
-          stopStakeTimer(st);
-          beginAutoCalling(st);
-          renderCountdownUI(st);
-          if (selectedStake === st._stakeVal && st.selectedCartel !== null) {
+        if (getPlayersCount(st) < 2) {
+          clearInterval(st.timerId);
+          st.timerId = null;
+          st.secondsLeft = 50;
+          updateTimerDisplays(st);
+          return;
+        }
+
+        st.secondsLeft = Math.max(0, st.secondsLeft - 1);
+        updateTimerDisplays(st);
+
+        if (st.secondsLeft === 0) {
+          clearInterval(st.timerId);
+          st.timerId = null;
+          startAutoCalling(st);
+          if (selectedStake === st.stake && st.selectedCartel !== null) {
             enterRoomScreen();
           }
         }
@@ -570,7 +587,6 @@
 
     function renderCartelButtons() {
       const st = getRoundState(selectedStake);
-      st._stakeVal = selectedStake;
       const picker = document.getElementById("cartel-picker");
       picker.innerHTML = "";
       const maxCartels = getCartelCountForStake(selectedStake);
@@ -612,27 +628,30 @@
             document.getElementById("cartel-status").textContent = `Cartel #${i} marked white & locked for this round.`;
           }
           renderCartelButtons();
-          syncCountdownForStake(st);
+          ensureTwoPlayerCountdown(st);
         };
         picker.appendChild(cBtn);
       }
     }
 
-    // Stakes
+    // Stakes Lobby
     const stakesContainer = document.getElementById("stakes-list");
-    [10, 30, 50, 100].forEach(amount => {
-      const row = document.createElement("div");
-      row.className = "stake-row";
-      row.innerHTML = `<strong>${amount} ETB</strong><button class="btn sm play-btn" data-stake="${amount}">Play</button>`;
-      stakesContainer.appendChild(row);
-    });
+    function renderStakesLobby() {
+      stakesContainer.innerHTML = "";
+      BACKUP_STAKES.forEach(amount => {
+        const row = document.createElement("div");
+        row.className = "stake-row";
+        row.innerHTML = `<strong>${amount} ETB</strong><button class="btn sm play-btn" data-stake="${amount}">Play</button>`;
+        stakesContainer.appendChild(row);
+      });
+    }
+    renderStakesLobby();
 
     stakesContainer.onclick = e => {
       const btn = e.target.closest(".play-btn");
       if (!btn) return;
       selectedStake = Number(btn.dataset.stake);
       const st = getRoundState(selectedStake);
-      st._stakeVal = selectedStake;
 
       document.getElementById("stakes-screen").style.display = "none";
       document.getElementById("room-screen").style.display = "none";
@@ -657,7 +676,7 @@
       }
 
       renderCartelButtons();
-      syncCountdownForStake(st);
+      ensureTwoPlayerCountdown(st);
     };
 
     document.getElementById("add-other-player-btn").onclick = () => {
@@ -668,15 +687,16 @@
         if (!st.takenCartels.has(candidate)) {
           st.takenCartels.add(candidate);
           st.otherPlayers += 1;
-          document.getElementById("cartel-status").textContent = `Another player took Cartel #${candidate} (${getPlayersWithCartel(st)} players in round).`;
+          document.getElementById("cartel-status").textContent = `Another player took Cartel #${candidate} (${getPlayersCount(st)} players in round).`;
           break;
         }
       }
       renderCartelButtons();
-      syncCountdownForStake(st);
+      ensureTwoPlayerCountdown(st);
     };
 
     document.getElementById("back-to-stakes").onclick = () => {
+      renderStakesLobby();
       document.getElementById("cartel-screen").style.display = "none";
       document.getElementById("stakes-screen").style.display = "block";
     };
@@ -721,7 +741,7 @@
         st.callIndex >= 0 ? SHARED_CALL_ORDER[st.callIndex] : "-";
       document.getElementById("room-status").textContent =
         st.selectedCartel !== null ? `Viewing Cartel #${st.selectedCartel}` : "Watching round";
-      renderCountdownUI(st);
+      updateTimerDisplays(st);
       renderRoomBoards();
     }
 
@@ -730,6 +750,7 @@
     };
 
     document.getElementById("exit-room-btn").onclick = () => {
+      renderStakesLobby();
       document.getElementById("room-screen").style.display = "none";
       document.getElementById("stakes-screen").style.display = "block";
     };
