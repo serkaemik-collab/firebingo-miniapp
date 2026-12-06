@@ -348,7 +348,7 @@
       <div class="countdown-banner">
         <div>
           <div class="sub" id="players-joined-label" style="margin:0;">Verified players: 0 / 2 minimum</div>
-          <div class="countdown-val" id="countdown-display">Waiting for 2 verified (50s)</div>
+          <div class="countdown-val" id="countdown-display">Shared Caller Ready</div>
         </div>
         <button type="button" class="btn sm sec" id="reset-round-btn" title="Start fresh round">New Round</button>
       </div>
@@ -369,12 +369,12 @@
       <div class="room-top">
         <div>
           <strong id="room-header">10 ETB Room</strong>
-          <div class="sub" style="margin:2px 0 0;">Lucky numbers call automatically and mark your cartel</div>
+          <div class="sub" style="margin:2px 0 0;">Shared lucky numbers call automatically and mark your cartel</div>
         </div>
         <button type="button" class="btn sm sec" id="exit-room-btn">Lobby</button>
       </div>
 
-      <div class="room-timer-bar" id="room-countdown-bar">Round Active — Lucky Numbers Calling</div>
+      <div class="room-timer-bar" id="room-countdown-bar">Shared Lucky Numbers Calling Together</div>
 
       <div style="display:flex; justify-content:center; margin-bottom:12px;">
         <div class="medium-call-box">
@@ -501,12 +501,11 @@
 
       const ACTIVE_STAKE = 10;
       const MIN_VERIFIED_PLAYERS = 2;
-      const COUNTDOWN_SECONDS = 50;
       const CALL_INTERVAL_MS = 3000;
 
       function buildSharedCallOrder(seedVal) {
         const arr = Array.from({ length: 75 }, (_, i) => i + 1);
-        let s = seedVal || 123456;
+        let s = Number(seedVal) || 123456;
         for (let i = arr.length - 1; i > 0; i--) {
           s = (s * 1664525 + 1013904223) % 4294967296;
           const j = s % (i + 1);
@@ -526,9 +525,9 @@
         return {
           stake: stakeVal,
           seed: stakeVal * 7919 + 42,
+          roundStartTime: Date.now(),
           picks: {},
-          verified: {},
-          countdownEnd: null
+          verified: {}
         };
       }
 
@@ -536,32 +535,55 @@
         return "firebingo_shared_room_" + stakeVal;
       }
 
+      function normalizeRoom(stakeVal, data) {
+        const base = defaultRoom(stakeVal);
+        const merged = Object.assign(base, data || {});
+        if (!merged.seed) merged.seed = stakeVal * 7919 + 42;
+        if (!merged.roundStartTime) merged.roundStartTime = Date.now();
+        merged.picks = merged.picks && typeof merged.picks === "object" ? merged.picks : {};
+        merged.verified = merged.verified && typeof merged.verified === "object" ? merged.verified : {};
+        return merged;
+      }
+
       async function readRoom(stakeVal) {
+        let sharedRoom = null;
         try {
           const res = await fetch(`${FIREBASE_DB_URL}/rooms/${stakeVal}.json`, { cache: "no-store" });
           if (res.ok) {
             const data = await res.json();
-            const merged = Object.assign(defaultRoom(stakeVal), data || {});
-            try { localStorage.setItem(localStorageKey(stakeVal), JSON.stringify(merged)); } catch (e) {}
-            return merged;
+            if (data && typeof data === "object") {
+              sharedRoom = normalizeRoom(stakeVal, data);
+            }
           }
         } catch (e) {}
-        try {
-          const raw = localStorage.getItem(localStorageKey(stakeVal));
-          return Object.assign(defaultRoom(stakeVal), raw ? JSON.parse(raw) : {});
-        } catch (e) {
-          return defaultRoom(stakeVal);
+
+        if (!sharedRoom) {
+          try {
+            const raw = localStorage.getItem(localStorageKey(stakeVal));
+            if (raw) {
+              sharedRoom = normalizeRoom(stakeVal, JSON.parse(raw));
+            }
+          } catch (e) {}
         }
+
+        if (!sharedRoom) {
+          sharedRoom = defaultRoom(stakeVal);
+          await writeRoom(stakeVal, sharedRoom);
+        } else {
+          try { localStorage.setItem(localStorageKey(stakeVal), JSON.stringify(sharedRoom)); } catch (e) {}
+        }
+        return sharedRoom;
       }
 
       async function writeRoom(stakeVal, roomObj) {
-        try { localStorage.setItem(localStorageKey(stakeVal), JSON.stringify(roomObj)); } catch (e) {}
-        currentRoomData = roomObj;
+        const normalized = normalizeRoom(stakeVal, roomObj);
+        try { localStorage.setItem(localStorageKey(stakeVal), JSON.stringify(normalized)); } catch (e) {}
+        currentRoomData = normalized;
         try {
           await fetch(`${FIREBASE_DB_URL}/rooms/${stakeVal}.json`, {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(roomObj)
+            body: JSON.stringify(normalized)
           });
         } catch (e) {}
       }
@@ -594,29 +616,38 @@
         return stakeVal === 100 ? 200 : 300;
       }
 
-      function openRoomView(room, status) {
+      function getRoomCallState(room) {
+        const verifiedCount = Object.keys((room && room.verified) || {}).length;
+        const startTs = Number((room && room.roundStartTime) || Date.now());
+        const elapsed = Math.max(0, Date.now() - startTs);
+        const order = buildSharedCallOrder((room && room.seed) || 123456);
+        const countCalled = Math.min(75, Math.floor(elapsed / CALL_INTERVAL_MS) + 1);
+        const calledList = order.slice(0, countCalled);
+        const currentCall = calledList[calledList.length - 1];
+        const msIntoSlot = elapsed % CALL_INTERVAL_MS;
+        const nextInSec = Math.max(1, Math.ceil((CALL_INTERVAL_MS - msIntoSlot) / 1000));
+        return {
+          verifiedCount,
+          calledList,
+          currentCall,
+          countCalled,
+          nextInSec
+        };
+      }
+
+      function openRoomView(room, callState) {
         const myCartel = room && room.picks ? room.picks[userId] : null;
         document.getElementById("stakes-screen").style.display = "none";
         document.getElementById("cartel-screen").style.display = "none";
         document.getElementById("room-screen").style.display = "block";
         document.getElementById("room-header").textContent = `${selectedStake} ETB Room`;
 
-        const roomBarEl = document.getElementById("room-countdown-bar");
-        if (status && status.phase === "countdown") {
-          roomBarEl.textContent = `Round starts in: ${status.secondsLeft}s — Auto-mark ready`;
-        } else if (status && status.phase === "live") {
-          roomBarEl.textContent = "Round Live — Lucky Numbers Calling & Auto-Marking Cartel";
-        } else {
-          roomBarEl.textContent = "Room Ready — Lucky Numbers Calling & Auto-Marking Cartel";
-        }
+        const activeState = callState || getRoomCallState(room);
+        const calledSet = new Set(activeState.calledList);
 
-        const calledList = status && status.calledList && status.calledList.length
-          ? status.calledList
-          : buildSharedCallOrder((room && room.seed) || 123456).slice(0, 1);
-        const calledSet = new Set(calledList);
-        const currentNumber = (status && status.currentCall) || calledList[calledList.length - 1] || "-";
-
-        document.getElementById("current-call-box").textContent = currentNumber;
+        document.getElementById("room-countdown-bar").textContent =
+          `Called: ${activeState.countCalled}/75 • Next lucky number in ${activeState.nextInSec}s`;
+        document.getElementById("current-call-box").textContent = activeState.currentCall;
 
         const b75 = document.getElementById("board-1-75");
         b75.innerHTML = "";
@@ -650,44 +681,6 @@
         }
       }
 
-      function computeLiveRoundStatus(room) {
-        const verifiedCount = Object.keys(room.verified || {}).length;
-        const now = Date.now();
-
-        if (!room.countdownEnd || verifiedCount < MIN_VERIFIED_PLAYERS) {
-          return {
-            verifiedCount,
-            phase: "waiting",
-            secondsLeft: COUNTDOWN_SECONDS,
-            calledList: [],
-            currentCall: null
-          };
-        }
-
-        const msRemaining = room.countdownEnd - now;
-        if (msRemaining > 0) {
-          return {
-            verifiedCount,
-            phase: "countdown",
-            secondsLeft: Math.ceil(msRemaining / 1000),
-            calledList: [],
-            currentCall: null
-          };
-        }
-
-        const elapsedAfterZero = now - room.countdownEnd;
-        const order = buildSharedCallOrder(room.seed);
-        const countCalled = Math.min(75, Math.floor(elapsedAfterZero / CALL_INTERVAL_MS) + 1);
-        const calledList = order.slice(0, countCalled);
-        return {
-          verifiedCount,
-          phase: "live",
-          secondsLeft: 0,
-          calledList,
-          currentCall: calledList[calledList.length - 1]
-        };
-      }
-
       function renderAllFromRoom(room) {
         if (!room || selectedStake !== room.stake) return;
         const picks = room.picks || {};
@@ -697,20 +690,11 @@
           if (pid !== userId && cNum) takenByOthers.add(Number(cNum));
         });
 
-        const status = computeLiveRoundStatus(room);
-
-        const joinedEl = document.getElementById("players-joined-label");
-        const dispEl = document.getElementById("countdown-display");
-
-        joinedEl.textContent = `Verified players: ${status.verifiedCount} / ${MIN_VERIFIED_PLAYERS} minimum`;
-
-        if (status.phase === "waiting") {
-          dispEl.textContent = "Waiting for 2 verified (50s)";
-        } else if (status.phase === "countdown") {
-          dispEl.textContent = `${status.secondsLeft}s`;
-        } else {
-          dispEl.textContent = "LIVE CALLING";
-        }
+        const callState = getRoomCallState(room);
+        document.getElementById("players-joined-label").textContent =
+          `Verified players: ${callState.verifiedCount} / ${MIN_VERIFIED_PLAYERS} minimum`;
+        document.getElementById("countdown-display").textContent =
+          `Calling #${callState.currentCall} (${callState.countCalled}/75)`;
 
         const picker = document.getElementById("cartel-picker");
         picker.innerHTML = "";
@@ -748,7 +732,7 @@
         }
 
         if (document.getElementById("room-screen").style.display !== "none") {
-          openRoomView(room, status);
+          openRoomView(room, callState);
         }
       }
 
@@ -759,7 +743,7 @@
         const room = await readRoom(selectedStake);
         if (room.picks && room.picks[userId]) {
           renderAllFromRoom(room);
-          openRoomView(room, computeLiveRoundStatus(room));
+          openRoomView(room, getRoomCallState(room));
           return;
         }
         const takenByOther = Object.entries(room.picks || {}).some(
@@ -774,7 +758,7 @@
         room.picks[userId] = cartelNum;
         await writeRoom(selectedStake, room);
         renderAllFromRoom(room);
-        openRoomView(room, computeLiveRoundStatus(room));
+        openRoomView(room, getRoomCallState(room));
       }
 
       async function syncRoomNow() {
@@ -790,7 +774,7 @@
         pollInterval = setInterval(syncRoomNow, 1500);
         uiTickInterval = setInterval(() => {
           if (currentRoomData) renderAllFromRoom(currentRoomData);
-        }, 1000);
+        }, 500);
       }
 
       function stopSyncLoops() {
@@ -824,8 +808,9 @@
         if (!selectedStake) return;
         const fresh = defaultRoom(selectedStake);
         fresh.seed = Math.floor(Math.random() * 900000) + 100000;
+        fresh.roundStartTime = Date.now();
         await writeRoom(selectedStake, fresh);
-        document.getElementById("cartel-status").textContent = "Started a fresh round.";
+        document.getElementById("cartel-status").textContent = "Started a fresh shared round.";
         renderAllFromRoom(fresh);
       });
 
@@ -844,14 +829,9 @@
         room.verified = room.verified || {};
         room.verified[userId] = true;
 
-        const verifiedCount = Object.keys(room.verified).length;
-        if (verifiedCount >= MIN_VERIFIED_PLAYERS && !room.countdownEnd) {
-          room.countdownEnd = Date.now() + COUNTDOWN_SECONDS * 1000;
-        }
-
         await writeRoom(selectedStake, room);
         renderAllFromRoom(room);
-        openRoomView(room, computeLiveRoundStatus(room));
+        openRoomView(room, getRoomCallState(room));
       });
 
       document.getElementById("open-dep").addEventListener("click", () => {
