@@ -6,91 +6,323 @@
   <title>FireBingo</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
-    body {
-      font-family: Arial, sans-serif;
-      margin: 0;
-      padding: 16px;
-      background: #111318;
-      color: #ffffff;
+    :root {
+      --bg: #0f131a;
+      --card: #181e29;
+      --card-2: #202837;
+      --text: #f3f6fb;
+      --muted: #9aa6b8;
+      --accent: #1d9bf0;
+      --green: #16a34a;
+      --border: rgba(255,255,255,0.08);
     }
-    .card {
-      background: #1c2029;
-      border-radius: 12px;
-      padding: 16px;
-      margin-bottom: 12px;
-    }
-    .nav {
-      display: flex;
-      gap: 8px;
-      margin-bottom: 16px;
-    }
-    button {
-      flex: 1;
-      padding: 10px;
-      border: none;
-      border-radius: 8px;
-      background: #2b5278;
-      color: #fff;
-      font-weight: bold;
-      cursor: pointer;
-    }
-    button.active {
-      background: #1d9bf0;
-    }
-    .hidden {
-      display: none;
-    }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 16px; font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); }
+    h1 { margin: 0 0 4px; font-size: 22px; }
+    .sub { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
+    .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+    .tab-btn { padding: 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--card-2); color: var(--text); font-weight: 700; cursor: pointer; }
+    .tab-btn.active { background: var(--accent); border-color: var(--accent); }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+    .stakes { display: flex; flex-direction: column; gap: 10px; }
+    .stake-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px; border-radius: 12px; background: var(--card-2); border: 1px solid var(--border); }
+    .btn { border: none; border-radius: 10px; padding: 10px 14px; font-weight: 700; color: #fff; background: var(--accent); cursor: pointer; }
+    .btn.green { background: var(--green); }
+    .btn.sec { background: var(--card-2); border: 1px solid var(--border); }
+    .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .grid-12 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
+    .grid-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 10px; }
+    .picked { background: var(--green) !important; }
+    .invite-box { flex: 1; padding: 10px; border-radius: 10px; background: var(--bg); border: 1px solid var(--border); font-size: 12px; word-break: break-all; color: var(--muted); }
+    .msg { margin-top: 8px; font-size: 13px; color: #86efac; min-height: 18px; }
   </style>
 </head>
 <body>
-  <h2>FireBingo</h2>
-  <p id="player-greeting">Loading player...</p>
+  <h1>FireBingo</h1>
+  <p class="sub" id="greet">Welcome, Player!</p>
 
-  <div class="nav">
-    <button id="btn-home" class="active" onclick="showTab('home')">Home</button>
-    <button id="btn-wallet" onclick="showTab('wallet')">Wallet</button>
-    <button id="btn-profile" onclick="showTab('profile')">Profile</button>
+  <div class="tabs">
+    <button class="tab-btn active" data-t="home">Home</button>
+    <button class="tab-btn" data-t="wallet">Wallet</button>
+    <button class="tab-btn" data-t="profile">Profile</button>
   </div>
 
-  <div id="tab-home" class="card">
-    <h3>Game Lobby</h3>
-    <p>Stakes: 10 / 30 / 50 / 100 ETB</p>
-    <p>Winner Pool: 75% | House Cut: 25%</p>
+  <!-- HOME -->
+  <div id="home" class="panel active">
+    <div class="card">
+      <strong>Game Lobby</strong>
+      <div class="sub" style="margin:4px 0 10px;">Winner Pool: 75% | House Cut: 25%</div>
+      <div class="stakes" id="stakes"></div>
+    </div>
+
+    <div class="card" id="cartel-box" style="display:none;">
+      <strong id="cartel-title">Pick Cartel</strong>
+      <div class="grid-12" id="cartel-grid"></div>
+      <div style="margin-top:10px; display:flex; gap:8px;">
+        <button class="btn green" id="join-btn">Play Cartel</button>
+        <button class="btn sec" id="cancel-cartel">Close</button>
+      </div>
+      <div class="msg" id="cartel-msg"></div>
+    </div>
+
+    <div class="card" id="board-box" style="display:none;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+        <strong id="board-title">Board</strong>
+        <div style="display:flex; gap:6px;">
+          <button class="btn green" id="automark-btn">Auto-Mark: ON</button>
+          <button class="btn sec" id="call-btn">Call #</button>
+        </div>
+      </div>
+      <div class="sub" id="called-txt" style="margin:6px 0;">Called: none</div>
+      <div class="grid-5" id="board-grid"></div>
+      <div class="msg" id="board-msg"></div>
+    </div>
   </div>
 
-  <div id="tab-wallet" class="card hidden">
-    <h3>Wallet</h3>
-    <p>Withdrawable Balance: 0 ETB</p>
-    <p>Non-Withdrawable Balance: 0 ETB</p>
+  <!-- WALLET -->
+  <div id="wallet" class="panel">
+    <div class="card">
+      <strong>Wallet</strong>
+      <div class="two" style="margin-top:10px;">
+        <button class="btn green" id="dep-btn">Deposit</button>
+        <button class="btn" id="wit-btn">Withdraw</button>
+      </div>
+      <div id="method-panel" style="display:none; margin-top:12px;">
+        <div class="sub" id="mode-label" style="margin-bottom:8px;">Select method:</div>
+        <div class="two">
+          <button class="btn sec m-btn" data-m="Telebirr">Telebirr</button>
+          <button class="btn sec m-btn" data-m="CBE Birr">CBE Birr</button>
+        </div>
+        <div id="amt-wrap" style="display:none; margin-top:10px;">
+          <input id="amt-input" type="number" placeholder="Amount (ETB)" style="width:100%; padding:10px; border-radius:10px; border:1px solid var(--border); background:var(--bg); color:#fff; margin-bottom:8px;" />
+          <button class="btn green" id="send-wallet" style="width:100%;">Submit</button>
+        </div>
+        <div class="msg" id="wallet-msg"></div>
+      </div>
+    </div>
   </div>
 
-  <div id="tab-profile" class="card hidden">
-    <h3>Player Profile</h3>
-    <p id="profile-details">Telegram ID: -</p>
+  <!-- PROFILE -->
+  <div id="profile" class="panel">
+    <div class="card">
+      <strong>Profile</strong>
+      <div id="p-name" style="margin-top:8px;">Name: -</div>
+      <div id="p-user" class="sub" style="margin:2px 0;">Username: -</div>
+      <div id="p-id" class="sub" style="margin:2px 0;">ID: -</div>
+      <div id="p-phone" class="sub" style="margin:4px 0 8px;">Phone: Not shared</div>
+      <button class="btn sec" id="phone-btn">Share Phone Number</button>
+      <div class="msg" id="phone-msg"></div>
+    </div>
+
+    <div class="card">
+      <strong>Invite &amp; Earn</strong>
+      <div style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap;">
+        <div class="invite-box" id="inv-link"></div>
+        <button class="btn" id="copy-btn">Copy</button>
+        <button class="btn green" id="share-btn">Share</button>
+      </div>
+      <div class="msg" id="inv-msg"></div>
+    </div>
   </div>
 
   <script>
-    const tg = window.Telegram.WebApp;
-    tg.ready();
-    tg.expand();
+    const tg = window.Telegram?.WebApp;
+    if (tg) { tg.ready(); tg.expand(); }
 
-    const user = tg.initDataUnsafe?.user;
-    if (user) {
-      document.getElementById("player-greeting").textContent =
-        `Welcome, ${user.first_name}!`;
-      document.getElementById("profile-details").textContent =
-        `Name: ${user.first_name} ${user.last_name || ""} | ID: ${user.id}`;
-    } else {
-      document.getElementById("player-greeting").textContent =
-        "Welcome, Player!";
-    }
+    const u = tg?.initDataUnsafe?.user;
+    const name = u?.first_name || "Player";
+    const uname = u?.username ? "@" + u.username : "No username";
+    const uid = u?.id || "guest";
 
-    function showTab(tabName) {
-      for (const name of ["home", "wallet", "profile"]) {
-        document.getElementById(`tab-${name}`).classList.toggle("hidden", name !== tabName);
-        document.getElementById(`btn-${name}`).classList.toggle("active", name === tabName);
+    greet.textContent = "Welcome, " + name + "!";
+    document.getElementById("p-name").textContent = "Name: " + name;
+    document.getElementById("p-user").textContent = "Username: " + uname;
+    document.getElementById("p-id").textContent = "ID: " + uid;
+
+    // Tabs
+    document.querySelectorAll(".tab-btn").forEach(b => {
+      b.onclick = () => {
+        document.querySelectorAll(".tab-btn").forEach(x => x.classList.remove("active"));
+        document.querySelectorAll(".panel").forEach(x => x.classList.remove("active"));
+        b.classList.add("active");
+        document.getElementById(b.dataset.t).classList.add("active");
+      };
+    });
+
+    // Stakes
+    let stake = null, cartel = null;
+    const stakesEl = document.getElementById("stakes");
+    [10, 30, 50, 100].forEach(s => {
+      const row = document.createElement("div");
+      row.className = "stake-row";
+      row.innerHTML = `<div><strong>${s} ETB</strong><div class="sub" style="margin:0;">Win: ${s*0.75} ETB (75%) · House: ${s*0.25} ETB (25%)</div></div><button class="btn" data-s="${s}">Play</button>`;
+      stakesEl.appendChild(row);
+    });
+
+    stakesEl.onclick = e => {
+      const btn = e.target.closest("button[data-s]");
+      if (!btn) return;
+      stake = Number(btn.dataset.s);
+      cartel = null;
+      document.getElementById("cartel-msg").textContent = "";
+      document.getElementById("cartel-title").textContent = `Choose Cartel (${stake} ETB)`;
+      const grid = document.getElementById("cartel-grid");
+      grid.innerHTML = "";
+      for (let i = 1; i <= 12; i++) {
+        const c = document.createElement("button");
+        c.className = "btn sec";
+        c.textContent = "#" + i;
+        c.onclick = () => {
+          grid.querySelectorAll("button").forEach(x => x.classList.remove("picked"));
+          c.classList.add("picked");
+          cartel = i;
+        };
+        grid.appendChild(c);
       }
+      document.getElementById("cartel-box").style.display = "block";
+    };
+
+    document.getElementById("cancel-cartel").onclick = () => {
+      document.getElementById("cartel-box").style.display = "none";
+    };
+
+    // Auto-Mark Board
+    let autoMark = true, called = new Set(), cardNums = [], marked = new Set([12]);
+    const boardGrid = document.getElementById("board-grid");
+
+    function makeCard() {
+      const ranges = [[1,15],[16,30],[31,45],[46,60],[61,75]];
+      const out = Array(25).fill(null);
+      for (let c = 0; c < 5; c++) {
+        const [min, max] = ranges[c];
+        const pool = [];
+        for (let n = min; n <= max; n++) pool.push(n);
+        pool.sort(() => Math.random() - 0.5);
+        for (let r = 0; r < 5; r++) {
+          const idx = r * 5 + c;
+          out[idx] = idx === 12 ? "FREE" : pool[r];
+        }
+      }
+      return out;
     }
+
+    function runAutoMark() {
+      if (!autoMark) return;
+      cardNums.forEach((v, i) => {
+        if (typeof v === "number" && called.has(v)) marked.add(i);
+      });
+    }
+
+    function drawBoard() {
+      boardGrid.innerHTML = "";
+      cardNums.forEach((v, i) => {
+        const cell = document.createElement("button");
+        cell.className = "btn sec" + (marked.has(i) ? " picked" : "");
+        cell.style.padding = "10px 4px";
+        cell.textContent = v;
+        cell.onclick = () => {
+          if (v === "FREE") return;
+          marked.has(i) ? marked.delete(i) : marked.add(i);
+          drawBoard();
+        };
+        boardGrid.appendChild(cell);
+      });
+    }
+
+    document.getElementById("join-btn").onclick = () => {
+      if (!cartel) { document.getElementById("cartel-msg").textContent = "Pick a cartel first."; return; }
+      called = new Set();
+      marked = new Set([12]);
+      cardNums = makeCard();
+      document.getElementById("board-title").textContent = `Cartel #${cartel} (${stake} ETB)`;
+      document.getElementById("called-txt").textContent = "Called: none";
+      document.getElementById("board-msg").textContent = "";
+      document.getElementById("board-box").style.display = "block";
+      drawBoard();
+      tg?.sendData?.(JSON.stringify({ action: "play", stake, cartel }));
+    };
+
+    document.getElementById("automark-btn").onclick = () => {
+      autoMark = !autoMark;
+      const b = document.getElementById("automark-btn");
+      b.textContent = "Auto-Mark: " + (autoMark ? "ON" : "OFF");
+      b.className = "btn " + (autoMark ? "green" : "sec");
+      runAutoMark();
+      drawBoard();
+    };
+
+    document.getElementById("call-btn").onclick = () => {
+      if (called.size >= 75) return;
+      let n;
+      do { n = Math.floor(Math.random() * 75) + 1; } while (called.has(n));
+      called.add(n);
+      document.getElementById("called-txt").textContent = "Latest: " + n + " | All: " + [...called].join(", ");
+      runAutoMark();
+      drawBoard();
+    };
+
+    // Wallet
+    let wMode = null, wMethod = null;
+    function openWallet(m) {
+      wMode = m; wMethod = null;
+      document.getElementById("mode-label").textContent = m.toUpperCase() + " — choose method:";
+      document.querySelectorAll(".m-btn").forEach(x => x.classList.remove("picked"));
+      document.getElementById("amt-wrap").style.display = "none";
+      document.getElementById("wallet-msg").textContent = "";
+      document.getElementById("method-panel").style.display = "block";
+    }
+    document.getElementById("dep-btn").onclick = () => openWallet("deposit");
+    document.getElementById("wit-btn").onclick = () => openWallet("withdraw");
+    document.querySelectorAll(".m-btn").forEach(b => {
+      b.onclick = () => {
+        document.querySelectorAll(".m-btn").forEach(x => x.classList.remove("picked"));
+        b.classList.add("picked");
+        wMethod = b.dataset.m;
+        document.getElementById("amt-wrap").style.display = "block";
+      };
+    });
+    document.getElementById("send-wallet").onclick = () => {
+      const amt = Number(document.getElementById("amt-input").value);
+      if (!wMethod || !amt) return;
+      document.getElementById("wallet-msg").textContent = `${wMode.toUpperCase()} ${amt} ETB via ${wMethod} sent.`;
+      tg?.sendData?.(JSON.stringify({ action: wMode, method: wMethod, amount: amt }));
+    };
+
+    // Profile: Phone + Invite Copy/Share
+    const savedPhone = localStorage.getItem("fb_phone_" + uid);
+    if (savedPhone) document.getElementById("p-phone").textContent = "Phone: " + savedPhone;
+
+    document.getElementById("phone-btn").onclick = () => {
+      if (tg?.requestContact) {
+        tg.requestContact((ok, data) => {
+          const ph = data?.responseUnsafe?.contact?.phone_number || (ok ? "Shared" : "");
+          if (ph) {
+            localStorage.setItem("fb_phone_" + uid, ph);
+            document.getElementById("p-phone").textContent = "Phone: " + ph;
+            document.getElementById("phone-msg").textContent = "Phone saved.";
+          }
+        });
+      } else {
+        const ph = prompt("Enter phone number:");
+        if (ph) {
+          localStorage.setItem("fb_phone_" + uid, ph);
+          document.getElementById("p-phone").textContent = "Phone: " + ph;
+        }
+      }
+    };
+
+    const invUrl = `https://t.me/firebingoobot?startapp=ref_${uid}`;
+    document.getElementById("inv-link").textContent = invUrl;
+    document.getElementById("copy-btn").onclick = () => {
+      navigator.clipboard?.writeText(invUrl);
+      document.getElementById("inv-msg").textContent = "Copied!";
+    };
+    document.getElementById("share-btn").onclick = () => {
+      const share = `https://t.me/share/url?url=${encodeURIComponent(invUrl)}&text=${encodeURIComponent("Play FireBingo with me!")}`;
+      tg?.openTelegramLink ? tg.openTelegramLink(share) : window.open(share, "_blank");
+    };
   </script>
 </body>
 </html>
