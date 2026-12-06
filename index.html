@@ -109,7 +109,7 @@
       cursor: pointer;
     }
     .c-btn.mine { background: var(--green); border-color: #4ade80; }
-    .c-btn.taken { background: #fff; color: #0d1117; opacity: 0.75; cursor: not-allowed; }
+    .c-btn.taken { background: #ef4444; color: #fff; border-color: #f87171; opacity: 0.9; cursor: not-allowed; }
     .chosen-box {
       margin-top: 12px;
       padding: 12px;
@@ -148,6 +148,13 @@
     }
     .white-room .sub { color: #475569; }
     .white-room .btn.sec { background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; }
+    .room-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
     .need-more-banner {
       text-align: center;
       padding: 8px 10px;
@@ -337,7 +344,7 @@
 
       <div class="round-info-grid">
         <div class="round-stat-box">
-          <span class="round-stat-label">Possible Win (Pot &amp; Profit)</span>
+          <span class="round-stat-label">Possible Win &amp; Profit (75%)</span>
           <span class="round-stat-val" id="possible-win-val">0 ETB</span>
         </div>
         <div class="round-stat-box">
@@ -458,13 +465,21 @@
     const firstName = (u && u.first_name) || "Player";
     const username = u && u.username ? "@" + u.username : firstName;
 
+    // Allow ?uid= in URL for testing multiple accounts in browser/WebView easily
+    let urlUid = null;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("uid")) urlUid = String(params.get("uid")).trim();
+    } catch (e) {}
+
     let fallbackId = "p_" + Math.random().toString(36).slice(2, 9);
     try {
       const saved = localStorage.getItem("fb_uid_10");
       if (saved) fallbackId = saved;
       else localStorage.setItem("fb_uid_10", fallbackId);
     } catch (e) {}
-    const userId = String((u && u.id) || fallbackId);
+
+    const userId = String(urlUid || (u && u.id) || fallbackId);
     const inviteUrl = "https://t.me/firebingoobot?start=ref_" + userId;
 
     document.getElementById("greet").textContent = "Welcome, " + firstName + "!";
@@ -534,6 +549,7 @@
     let lastCallTimestamp = null;
     let selectedDepMethod = "telebirr";
     let selectedWitMethod = "Telebirr";
+    let isPushingLive = false;
 
     function switchTab(tabName) {
       document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
@@ -550,10 +566,15 @@
       document.getElementById("room-screen").style.display = screenName === "room" ? "block" : "none";
     }
 
+    // Any player who picked a cartel OR verified OR is in playersMeta counts as an active participant
     function getActivePlayerIds() {
       const ids = new Set();
-      Object.entries(picksMap || {}).forEach(([pid, cNum]) => { if (cNum) ids.add(String(pid)); });
-      Object.entries(verifiedMap || {}).forEach(([pid, v]) => { if (v) ids.add(String(pid)); });
+      Object.entries(picksMap || {}).forEach(([pid, cNum]) => {
+        if (cNum) ids.add(String(pid));
+      });
+      Object.entries(verifiedMap || {}).forEach(([pid, v]) => {
+        if (v) ids.add(String(pid));
+      });
       return Array.from(ids);
     }
 
@@ -563,7 +584,7 @@
         if (Array.isArray(val)) total += val.length;
         else if (val) total += 1;
       });
-      return Math.max(total, getActivePlayerIds().length);
+      return total;
     }
 
     function getEconomyStats() {
@@ -625,21 +646,23 @@
         }
       }
 
+      const econText = "Win: " + econ.possibleWin + " ETB • Profit (75%): " + econ.houseProfit + " ETB";
+
       if (stakeStateEl) {
         if (gameStarted) {
-          stakeStateEl.textContent = "Game started (" + count + " players) • Win: " + econ.possibleWin + " ETB • Profit (75%): " + econ.houseProfit + " ETB";
+          stakeStateEl.textContent = "Game started (" + count + " players, " + econ.cartelsCount + " cartels) • " + econText;
         } else if (countdownEndsAt) {
           const secLeft = Math.max(1, Math.ceil((countdownEndsAt - now) / 1000));
-          stakeStateEl.textContent = "Countdown: " + secLeft + "s • Win: " + econ.possibleWin + " ETB • Profit (75%): " + econ.houseProfit + " ETB";
+          stakeStateEl.textContent = "Countdown: " + secLeft + "s • " + econText;
         } else {
           stakeStateEl.textContent = count === 1
-            ? "1 more player to start the round • Win: " + econ.possibleWin + " ETB • Profit (75%): " + econ.houseProfit + " ETB"
-            : "Waiting for 2 players (" + count + "/" + MIN_PLAYERS + ")";
+            ? "1 more player to start the round • " + econText
+            : "Waiting for 2 players (" + count + "/" + MIN_PLAYERS + ") • " + econText;
         }
       }
 
       if (cartelPlayersEl) {
-        const baseInfo = "Players: " + count + " (" + econ.cartelsCount + " cartels) • Possible Win: " + econ.possibleWin + " ETB • Profit (75%): " + econ.houseProfit + " ETB";
+        const baseInfo = "Players: " + count + " (" + econ.cartelsCount + " cartels) • " + econText;
         if (gameStarted) {
           cartelPlayersEl.textContent = "Game started • " + baseInfo;
         } else if (countdownEndsAt) {
@@ -674,10 +697,14 @@
       const picker = document.getElementById("cartel-picker");
       if (!picker) return;
       picker.innerHTML = "";
+
       const takenByOthers = new Set();
       Object.entries(picksMap || {}).forEach(([pid, cNum]) => {
-        if (String(pid) !== String(userId) && cNum) takenByOthers.add(Number(cNum));
+        if (String(pid) !== String(userId) && cNum) {
+          takenByOthers.add(Number(cNum));
+        }
       });
+
       const frag = document.createDocumentFragment();
       for (let i = 1; i <= TOTAL_CARTELS; i++) {
         const isMine = Number(myPickedCartel) === i;
@@ -720,7 +747,7 @@
 
       document.getElementById("room-header").textContent = selectedStake + " ETB Room";
       document.getElementById("possible-win-val").textContent =
-        econ.possibleWin + " ETB (Profit 75%: " + econ.houseProfit + " ETB)";
+        econ.possibleWin + " ETB (Profit: " + econ.houseProfit + " ETB)";
       document.getElementById("current-call-box").textContent = displayCall;
 
       const winnerValEl = document.getElementById("round-winner-val");
@@ -802,6 +829,8 @@
     }
 
     async function pushRoomLiveToFirebase() {
+      if (isPushingLive) return;
+      isPushingLive = true;
       try {
         await fetch(FIREBASE_DB_URL + "/rooms/" + selectedStake + "/live.json", {
           method: "PUT",
@@ -818,6 +847,28 @@
           })
         });
       } catch (e) {}
+      finally {
+        isPushingLive = false;
+      }
+    }
+
+    // Locks cartel immediately in Firebase as soon as a player clicks it
+    async function pushCartelPickImmediate(cNum) {
+      try {
+        await fetch(FIREBASE_DB_URL + "/rooms/" + selectedStake + "/players/" + encodeURIComponent(userId) + ".json", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username: username, updatedAt: Date.now() })
+        });
+        await fetch(FIREBASE_DB_URL + "/rooms/" + selectedStake + "/picks/" + encodeURIComponent(userId) + ".json", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(Number(cNum))
+        });
+        await pullRoomFromFirebase();
+        syncCountdownAndGameState();
+        await pushRoomLiveToFirebase();
+      } catch (e) {}
     }
 
     async function pushPlayerStateToFirebase() {
@@ -831,7 +882,7 @@
           await fetch(FIREBASE_DB_URL + "/rooms/" + selectedStake + "/picks/" + encodeURIComponent(userId) + ".json", {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(myPickedCartel)
+            body: JSON.stringify(Number(myPickedCartel))
           });
         }
         if (verifiedMap[userId]) {
@@ -841,6 +892,7 @@
             body: JSON.stringify(true)
           });
         }
+        syncCountdownAndGameState();
         await pushRoomLiveToFirebase();
       } catch (e) {}
     }
@@ -851,17 +903,27 @@
         if (!res.ok) return;
         const data = await res.json();
         if (!data || typeof data !== "object") {
+          picksMap = {};
+          verifiedMap = {};
           syncCountdownAndGameState();
           return;
         }
-        if (data.players && typeof data.players === "object") playersMeta = data.players;
-        if (data.picks && typeof data.picks === "object") {
-          picksMap = data.picks;
-          if (picksMap[userId]) myPickedCartel = Number(picksMap[userId]);
+        playersMeta = (data.players && typeof data.players === "object") ? data.players : {};
+        picksMap = (data.picks && typeof data.picks === "object") ? data.picks : {};
+        verifiedMap = (data.verified && typeof data.verified === "object") ? data.verified : {};
+
+        if (picksMap[userId]) {
+          myPickedCartel = Number(picksMap[userId]);
+        } else if (!verifiedMap[userId]) {
+          myPickedCartel = null;
         }
-        if (data.verified && typeof data.verified === "object") verifiedMap = data.verified;
+
         if (data.live && typeof data.live === "object") {
-          if (data.live.countdownEndsAt) countdownEndsAt = Number(data.live.countdownEndsAt);
+          if (data.live.countdownEndsAt) {
+            countdownEndsAt = Number(data.live.countdownEndsAt);
+          } else if (getActivePlayerIds().length < MIN_PLAYERS) {
+            countdownEndsAt = null;
+          }
           if (data.live.started) gameStarted = true;
           if (data.live.winner && typeof data.live.winner === "object") roundWinner = data.live.winner;
           if (Array.isArray(data.live.sequence) && data.live.sequence.length === 75) roomSequence = data.live.sequence.map(Number);
@@ -874,6 +936,7 @@
             }
           }
         }
+
         syncCountdownAndGameState();
         if (document.getElementById("cartel-screen").style.display !== "none") renderCartels1To500();
         if (document.getElementById("room-screen").style.display !== "none") renderWhiteRoom();
@@ -905,10 +968,11 @@
         selectedStake = Number(arg || ACTIVE_STAKE);
         document.getElementById("cartel-stake-title").textContent = selectedStake + " ETB — Cartels 1 to 500";
         document.getElementById("cartel-status").textContent = "";
-        syncCountdownAndGameState();
-        showScreen("cartel");
-        renderCartels1To500();
-        pullRoomFromFirebase();
+        pullRoomFromFirebase().then(() => {
+          syncCountdownAndGameState();
+          showScreen("cartel");
+          renderCartels1To500();
+        });
       } else if (action === "watch") {
         selectedStake = Number(arg || ACTIVE_STAKE);
         syncCountdownAndGameState();
@@ -922,9 +986,11 @@
       } else if (action === "screen") showScreen(arg);
       else if (action === "pick-cartel") {
         const cNum = Number(arg);
-        const takenByOther = Object.entries(picksMap || {}).some(([pid, pCartel]) => String(pid) !== String(userId) && Number(pCartel) === cNum);
+        const takenByOther = Object.entries(picksMap || {}).some(
+          ([pid, pCartel]) => String(pid) !== String(userId) && Number(pCartel) === cNum
+        );
         if (takenByOther) {
-          document.getElementById("cartel-status").textContent = "Cartel #" + cNum + " is already chosen by someone else.";
+          document.getElementById("cartel-status").textContent = "Cartel #" + cNum + " is already locked by another player.";
           renderCartels1To500();
           return;
         }
@@ -932,9 +998,10 @@
         picksMap[userId] = cNum;
         playersMeta[userId] = { username: username, updatedAt: Date.now() };
         syncCountdownAndGameState();
-        document.getElementById("cartel-status").textContent = 'Cartel #' + cNum + ' selected. Tap "verfiy and go the room" to enter the room.';
+        document.getElementById("cartel-status").textContent =
+          'Cartel #' + cNum + ' locked! Tap "verfiy and go the room" to enter the room.';
         renderCartels1To500();
-        pushPlayerStateToFirebase();
+        pushCartelPickImmediate(cNum);
       } else if (action === "verify-room") {
         if (!myPickedCartel) {
           document.getElementById("cartel-status").textContent = "Choose a cartel first.";
@@ -1022,8 +1089,8 @@
 
     syncCountdownAndGameState();
     pullRoomFromFirebase();
-    setInterval(pullRoomFromFirebase, 1200);
-    setInterval(tickRoomLoop, 400);
+    setInterval(pullRoomFromFirebase, 1000);
+    setInterval(tickRoomLoop, 300);
   </script>
 </body>
 </html>
