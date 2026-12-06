@@ -258,7 +258,7 @@
   <div id="home" class="panel active">
     <div class="card" id="stakes-screen">
       <strong>Select Stake</strong>
-      <div class="sub" style="margin:4px 0 10px;">Tap Play on any stake</div>
+      <div class="sub" style="margin:4px 0 10px;">Tap Play on 10 ETB</div>
       <div id="stakes-list"></div>
     </div>
 
@@ -417,7 +417,8 @@
       };
     });
 
-    const BACKUP_STAKES = [10, 30, 50, 100];
+    // Only 10 ETB stake enabled for now
+    const BACKUP_STAKES = [10];
     const MIN_VERIFIED_PLAYERS = 2;
     const COUNTDOWN_SECONDS = 50;
     const CALL_INTERVAL_MS = 3000;
@@ -437,6 +438,8 @@
     let currentRoomData = null;
     let pollInterval = null;
     let uiTickInterval = null;
+    let selectedDepMethod = "telebirr";
+    let selectedWitMethod = "Telebirr";
 
     function defaultRoom(stakeVal) {
       return {
@@ -467,259 +470,4 @@
     }
 
     async function writeRoom(stakeVal, roomObj) {
-      localStorage.setItem(localStorageKey(stakeVal), JSON.stringify(roomObj));
-      currentRoomData = roomObj;
-      try {
-        await fetch(`${FIREBASE_DB_URL}/rooms/${stakeVal}.json`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(roomObj)
-        });
-      } catch (e) {}
-    }
-
-    function getCartelGrid(cartelNum, stakeVal) {
-      const ranges = [[1,15],[16,30],[31,45],[46,60],[61,75]];
-      const grid = Array(25).fill(null);
-      let seed = cartelNum * 9973 + stakeVal * 211;
-      const rand = () => {
-        seed = (seed * 1664525 + 1013904223) % 4294967296;
-        return seed / 4294967296;
-      };
-      for (let c = 0; c < 5; c++) {
-        const [min, max] = ranges[c];
-        const pool = [];
-        for (let n = min; n <= max; n++) pool.push(n);
-        for (let i = pool.length - 1; i > 0; i--) {
-          const j = Math.floor(rand() * (i + 1));
-          [pool[i], pool[j]] = [pool[j], pool[i]];
-        }
-        for (let r = 0; r < 5; r++) {
-          const idx = r * 5 + c;
-          grid[idx] = idx === 12 ? "FREE" : pool[r];
-        }
-      }
-      return grid;
-    }
-
-    function getCartelCountForStake(stakeVal) {
-      return stakeVal === 100 ? 200 : 300;
-    }
-
-    function computeLiveRoundStatus(room) {
-      const verifiedCount = Object.keys(room.verified || {}).length;
-      const now = Date.now();
-
-      if (!room.countdownEnd || verifiedCount < MIN_VERIFIED_PLAYERS) {
-        return {
-          verifiedCount,
-          phase: "waiting",
-          secondsLeft: COUNTDOWN_SECONDS,
-          calledList: [],
-          currentCall: null
-        };
-      }
-
-      const msRemaining = room.countdownEnd - now;
-      if (msRemaining > 0) {
-        return {
-          verifiedCount,
-          phase: "countdown",
-          secondsLeft: Math.ceil(msRemaining / 1000),
-          calledList: [],
-          currentCall: null
-        };
-      }
-
-      const elapsedAfterZero = now - room.countdownEnd;
-      const order = buildSharedCallOrder(room.seed);
-      const countCalled = Math.min(75, Math.floor(elapsedAfterZero / CALL_INTERVAL_MS) + 1);
-      const calledList = order.slice(0, countCalled);
-      return {
-        verifiedCount,
-        phase: "live",
-        secondsLeft: 0,
-        calledList,
-        currentCall: calledList[calledList.length - 1]
-      };
-    }
-
-    function renderAllFromRoom(room) {
-      if (!room || selectedStake !== room.stake) return;
-      const picks = room.picks || {};
-      const myCartel = picks[userId] || null;
-      const takenByOthers = new Set();
-      Object.entries(picks).forEach(([pid, cNum]) => {
-        if (pid !== userId && cNum) takenByOthers.add(Number(cNum));
-      });
-
-      const status = computeLiveRoundStatus(room);
-
-      const joinedEl = document.getElementById("players-joined-label");
-      const dispEl = document.getElementById("countdown-display");
-      const roomBarEl = document.getElementById("room-countdown-bar");
-
-      joinedEl.textContent = `Verified players: ${status.verifiedCount} / ${MIN_VERIFIED_PLAYERS} minimum`;
-
-      if (status.phase === "waiting") {
-        dispEl.textContent = "Waiting for 2 verified (50s)";
-        roomBarEl.textContent = "Waiting for 2+ verified players (50s)";
-      } else if (status.phase === "countdown") {
-        dispEl.textContent = `${status.secondsLeft}s`;
-        roomBarEl.textContent = `Round starts in: ${status.secondsLeft}s`;
-      } else {
-        dispEl.textContent = "LIVE CALLING";
-        roomBarEl.textContent = "Round Live — Same Lucky Numbers Calling on All Devices";
-        if (room.verified?.[userId] && document.getElementById("cartel-screen").style.display !== "none") {
-          document.getElementById("cartel-screen").style.display = "none";
-          document.getElementById("room-screen").style.display = "block";
-          document.getElementById("room-header").textContent = `${selectedStake} ETB Room`;
-        }
-      }
-
-      const picker = document.getElementById("cartel-picker");
-      picker.innerHTML = "";
-      const maxCartels = getCartelCountForStake(selectedStake);
-      for (let i = 1; i <= maxCartels; i++) {
-        const isMine = myCartel === i;
-        const isTaken = takenByOthers.has(i);
-        const btn = document.createElement("button");
-        btn.className = "c-btn" + (isMine ? " white-chosen" : "") + (isTaken ? " white-taken" : "");
-        btn.textContent = isTaken ? `#${i} Taken` : `#${i}`;
-        btn.disabled = isTaken;
-        btn.onclick = () => handlePickCartel(i);
-        picker.appendChild(btn);
-      }
-
-      if (myCartel) {
-        document.getElementById("only-chosen-cartel").style.display = "block";
-        document.getElementById("chosen-cartel-label").textContent =
-          room.verified?.[userId] ? `Cartel #${myCartel} (Verified)` : `Cartel #${myCartel}`;
-        const nums = getCartelGrid(myCartel, selectedStake);
-        const gridEl = document.getElementById("chosen-only-grid");
-        gridEl.innerHTML = "";
-        nums.forEach(n => {
-          const cell = document.createElement("div");
-          cell.className = "sq";
-          cell.textContent = n;
-          gridEl.appendChild(cell);
-        });
-      } else {
-        document.getElementById("only-chosen-cartel").style.display = "none";
-      }
-
-      const calledSet = new Set(status.calledList);
-      document.getElementById("current-call-box").textContent = status.currentCall || "-";
-
-      const b75 = document.getElementById("board-1-75");
-      b75.innerHTML = "";
-      for (let n = 1; n <= 75; n++) {
-        const cell = document.createElement("div");
-        cell.className = "n75" + (calledSet.has(n) ? " called" : "");
-        cell.textContent = n;
-        b75.appendChild(cell);
-      }
-
-      const cartelPanel = document.getElementById("room-cartel-panel");
-      const cGrid = document.getElementById("my-room-cartel-grid");
-      cGrid.innerHTML = "";
-      if (myCartel) {
-        cartelPanel.style.display = "block";
-        document.getElementById("my-room-cartel-title").textContent = `Your Cartel #${myCartel}`;
-        getCartelGrid(myCartel, selectedStake).forEach(v => {
-          const isMarked = v === "FREE" || calledSet.has(v);
-          const sq = document.createElement("div");
-          sq.className = "sq" + (isMarked ? " marked" : "");
-          sq.textContent = v;
-          cGrid.appendChild(sq);
-        });
-      } else {
-        cartelPanel.style.display = "none";
-      }
-    }
-
-    async function handlePickCartel(cartelNum) {
-      const room = await readRoom(selectedStake);
-      const takenByOther = Object.entries(room.picks || {}).some(
-        ([pid, c]) => pid !== userId && Number(c) === cartelNum
-      );
-      if (takenByOther) {
-        document.getElementById("cartel-status").textContent = `Cartel #${cartelNum} is already chosen by another player.`;
-        renderAllFromRoom(room);
-        return;
-      }
-      room.picks = room.picks || {};
-      room.picks[userId] = cartelNum;
-      await writeRoom(selectedStake, room);
-      document.getElementById("cartel-status").textContent = `Cartel #${cartelNum} marked white for everyone! Tap "verify the cartels and go to the bot" to lock in.`;
-      renderAllFromRoom(room);
-    }
-
-    async function syncRoomNow() {
-      if (!selectedStake) return;
-      const room = await readRoom(selectedStake);
-      currentRoomData = room;
-      renderAllFromRoom(room);
-    }
-
-    function startSyncLoops() {
-      stopSyncLoops();
-      syncRoomNow();
-      pollInterval = setInterval(syncRoomNow, 1500);
-      uiTickInterval = setInterval(() => {
-        if (currentRoomData) renderAllFromRoom(currentRoomData);
-      }, 1000);
-    }
-
-    function stopSyncLoops() {
-      if (pollInterval) clearInterval(pollInterval);
-      if (uiTickInterval) clearInterval(uiTickInterval);
-      pollInterval = null;
-      uiTickInterval = null;
-    }
-
-    const stakesContainer = document.getElementById("stakes-list");
-    function renderStakesLobby() {
-      stakesContainer.innerHTML = "";
-      BACKUP_STAKES.forEach(amount => {
-        const row = document.createElement("div");
-        row.className = "stake-row";
-        row.innerHTML = `<strong>${amount} ETB</strong><button class="btn sm play-btn" data-stake="${amount}">Play</button>`;
-        stakesContainer.appendChild(row);
-      });
-    }
-    renderStakesLobby();
-
-    stakesContainer.onclick = e => {
-      const btn = e.target.closest(".play-btn");
-      if (!btn) return;
-      selectedStake = Number(btn.dataset.stake);
-      document.getElementById("stakes-screen").style.display = "none";
-      document.getElementById("room-screen").style.display = "none";
-      document.getElementById("cartel-screen").style.display = "block";
-      document.getElementById("cartel-stake-title").textContent = `${selectedStake} ETB — Choose Cartel`;
-      document.getElementById("cartel-status").textContent = "";
-      startSyncLoops();
-    };
-
-    document.getElementById("go-to-room-btn").onclick = async () => {
-      const room = await readRoom(selectedStake);
-      const myCartel = room.picks?.[userId];
-      if (!myCartel) {
-        document.getElementById("cartel-status").textContent = "Choose a cartel first.";
-        return;
-      }
-      room.verified = room.verified || {};
-      room.verified[userId] = true;
-
-      const verifiedCount = Object.keys(room.verified).length;
-      if (verifiedCount >= MIN_VERIFIED_PLAYERS && !room.countdownEnd) {
-        room.countdownEnd = Date.now() + COUNTDOWN_SECONDS * 1000;
-      }
-
-      await writeRoom(selectedStake, room);
-
-      if (tg && typeof tg.sendData === "function") {
-        tg.sendData(JSON.stringify({
-          type: "verify_cartel_and_go_bot",
-          stake: selected
+      localStorage.setItem(localStorageKey(
