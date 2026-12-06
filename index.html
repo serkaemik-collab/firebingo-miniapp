@@ -19,6 +19,7 @@
     * {
       box-sizing: border-box;
       touch-action: manipulation;
+      -webkit-tap-highlight-color: rgba(37, 99, 235, 0.25);
     }
     html, body {
       margin: 0;
@@ -418,9 +419,9 @@
   <p class="sub" id="greet">Welcome, Player!</p>
 
   <div class="tabs">
-    <button type="button" class="tab-btn active" id="tab-home" onclick="switchTab('home')">Home</button>
-    <button type="button" class="tab-btn" id="tab-wallet" onclick="switchTab('wallet')">Wallet</button>
-    <button type="button" class="tab-btn" id="tab-profile" onclick="switchTab('profile')">Profile</button>
+    <button type="button" class="tab-btn active" id="tab-home" data-action="tab" data-tab="home">Home</button>
+    <button type="button" class="tab-btn" id="tab-wallet" data-action="tab" data-tab="wallet">Wallet</button>
+    <button type="button" class="tab-btn" id="tab-profile" data-action="tab" data-tab="profile">Profile</button>
   </div>
 
   <!-- HOME -->
@@ -435,8 +436,8 @@
             <div class="sub" id="stake-10-state" style="margin:2px 0 0; font-size:12px;">Waiting for 2 players</div>
           </div>
           <div class="stake-actions">
-            <button type="button" class="btn sm sec" id="watch-10-btn" style="display:none;" onclick="openWatchRoom(10)">Watch</button>
-            <button type="button" class="btn sm" onclick="openPlayLobby(10)">Play</button>
+            <button type="button" class="btn sm sec" id="watch-10-btn" style="display:none;" data-action="watch" data-stake="10">Watch</button>
+            <button type="button" class="btn sm" id="play-10-btn" data-action="play" data-stake="10">Play</button>
           </div>
         </div>
       </div>
@@ -446,8 +447,8 @@
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
         <strong id="cartel-stake-title">10 ETB — Cartels 1 to 500</strong>
         <div style="display:flex; gap:6px;">
-          <button type="button" class="btn sm sec" id="cartel-watch-btn" style="display:none;" onclick="openWatchRoom(10)">Watch</button>
-          <button type="button" class="btn sm sec" onclick="showScreen('stakes')">Stakes</button>
+          <button type="button" class="btn sm sec" id="cartel-watch-btn" style="display:none;" data-action="watch" data-stake="10">Watch</button>
+          <button type="button" class="btn sm sec" id="back-to-stakes-btn" data-action="screen" data-screen="stakes">Stakes</button>
         </div>
       </div>
       <div class="sub" id="cartel-players-info" style="margin:6px 0 4px;">Players ready: 0 / 2 minimum</div>
@@ -457,7 +458,7 @@
       <div id="only-chosen-cartel" class="chosen-box" style="display:none;">
         <div class="chosen-strip">
           <strong id="chosen-cartel-label">Your Cartel #1</strong>
-          <button type="button" class="btn sm green" onclick="verifyAndGoRoom()">verfiy and go the room</button>
+          <button type="button" class="btn sm green" id="verify-go-room-btn" data-action="verify-room">verfiy and go the room</button>
         </div>
         <div class="grid-5" id="chosen-only-grid"></div>
       </div>
@@ -472,7 +473,7 @@
           <strong id="room-header">10 ETB Room</strong>
           <div class="sub" id="room-sub-info" style="margin:2px 0 0;">Minimum 2 players required to start calling</div>
         </div>
-        <button type="button" class="btn sm sec" onclick="exitRoomToCartels()">Lobby</button>
+        <button type="button" class="btn sm sec" id="exit-room-btn" data-action="exit-room">Lobby</button>
       </div>
 
       <div class="round-info-grid">
@@ -507,10 +508,10 @@
             <strong style="font-size:14px;" id="my-room-cartel-title">Your Cartel</strong>
             <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
               <label class="automark-toggle" for="automark-toggle-input">
-                <input type="checkbox" id="automark-toggle-input" checked onchange="toggleAutoMark(this.checked)" />
+                <input type="checkbox" id="automark-toggle-input" checked />
                 <span>Auto-Mark</span>
               </label>
-              <button type="button" class="bingo-btn" id="bingo-claim-btn" disabled onclick="claimBingo()">automark on</button>
+              <button type="button" class="bingo-btn" id="bingo-claim-btn" disabled data-action="bingo">automark on</button>
             </div>
           </div>
           <div class="grid-5" id="my-room-cartel-grid"></div>
@@ -525,25 +526,25 @@
     <div class="card">
       <strong>Wallet</strong>
       <div class="two" style="margin-top:10px;">
-        <button type="button" class="btn green" onclick="openWalletSection('dep')">Deposit</button>
-        <button type="button" class="btn" onclick="openWalletSection('wit')">Withdraw</button>
+        <button type="button" class="btn green" data-action="wallet-sec" data-sec="dep">Deposit</button>
+        <button type="button" class="btn" data-action="wallet-sec" data-sec="wit">Withdraw</button>
       </div>
 
       <div id="dep-area" style="display:none; margin-top:12px;">
         <div class="sub" style="margin-bottom:6px;">Choose deposit method:</div>
         <div class="two">
-          <button type="button" class="btn sec" onclick="pickDepositMethod('telebirr')">Telebirr</button>
-          <button type="button" class="btn sec" onclick="pickDepositMethod('cbe')">CBE Bank</button>
+          <button type="button" class="btn sec" data-action="dep-method" data-method="telebirr">Telebirr</button>
+          <button type="button" class="btn sec" data-action="dep-method" data-method="cbe">CBE Bank</button>
         </div>
 
         <div class="acct-card" id="dep-acct-card" style="display:none;">
           <div class="copy-line">
             <strong id="dep-acc-num"></strong>
-            <button type="button" class="btn sm" onclick="copyDepositAccount()">Copy</button>
+            <button type="button" class="btn sm" data-action="copy-acc">Copy</button>
           </div>
           <div id="dep-acc-name" style="font-size:13px; margin-bottom:10px;"></div>
           <textarea id="dep-sms" rows="3" placeholder="Paste payment confirmation text here..."></textarea>
-          <button type="button" class="btn green" style="width:100%; margin-top:8px;" onclick="submitDeposit()">Send Deposit Request</button>
+          <button type="button" class="btn green" style="width:100%; margin-top:8px;" data-action="send-dep">Send Deposit Request</button>
           <div class="status" id="dep-msg"></div>
         </div>
       </div>
@@ -551,13 +552,13 @@
       <div id="wit-area" style="display:none; margin-top:12px;">
         <div class="sub" style="margin-bottom:6px;">Choose withdraw method:</div>
         <div class="two">
-          <button type="button" class="btn sec" onclick="pickWithdrawMethod('Telebirr')">Telebirr</button>
-          <button type="button" class="btn sec" onclick="pickWithdrawMethod('CBE Bank')">CBE Bank</button>
+          <button type="button" class="btn sec" data-action="wit-method" data-method="Telebirr">Telebirr</button>
+          <button type="button" class="btn sec" data-action="wit-method" data-method="CBE Bank">CBE Bank</button>
         </div>
         <div class="acct-card" id="wit-form" style="display:none;">
           <input id="wit-amt" type="number" placeholder="Amount (ETB)" style="margin-bottom:8px;" />
           <input id="wit-dest" type="text" placeholder="Account / Phone number" style="margin-bottom:8px;" />
-          <button type="button" class="btn" style="width:100%;" onclick="submitWithdraw()">Send Withdraw Request</button>
+          <button type="button" class="btn" style="width:100%;" data-action="send-wit">Send Withdraw Request</button>
           <div class="status" id="wit-msg"></div>
         </div>
       </div>
@@ -572,7 +573,7 @@
       <div id="pr-user" class="sub" style="margin:2px 0;">Username: -</div>
       <div id="pr-id" class="sub" style="margin:2px 0;">ID: -</div>
       <div id="pr-phone" class="sub" style="margin:4px 0 8px;">Phone: Not shared</div>
-      <button type="button" class="btn sec" onclick="sharePhone()">Share Phone Number</button>
+      <button type="button" class="btn sec" data-action="share-phone">Share Phone Number</button>
       <div class="status" id="pr-phone-msg"></div>
     </div>
 
@@ -580,8 +581,8 @@
       <strong>Invite &amp; Earn</strong>
       <div style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap;">
         <input id="pr-inv-box" type="text" readonly style="flex:1; min-width:170px; font-size:12px;" />
-        <button type="button" class="btn" onclick="copyInvite()">Copy</button>
-        <button type="button" class="btn green" onclick="shareInvite()">Share</button>
+        <button type="button" class="btn" data-action="copy-inv">Copy</button>
+        <button type="button" class="btn green" data-action="share-inv">Share</button>
       </div>
       <div class="status" id="pr-inv-msg"></div>
     </div>
@@ -819,3 +820,129 @@
       };
       pushRoomLiveToFirebase();
     }
+
+    function renderCartels1To500() {
+      const picker = document.getElementById("cartel-picker");
+      if (!picker) return;
+      picker.innerHTML = "";
+
+      const takenByOthers = new Set();
+      Object.entries(picksMap || {}).forEach(([pid, cNum]) => {
+        if (String(pid) !== String(userId) && cNum) {
+          takenByOthers.add(Number(cNum));
+        }
+      });
+
+      const frag = document.createDocumentFragment();
+      for (let i = 1; i <= TOTAL_CARTELS; i++) {
+        const isMine = Number(myPickedCartel) === i;
+        const isTaken = !isMine && takenByOthers.has(i);
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "c-btn" + (isMine ? " mine" : "") + (isTaken ? " taken" : "");
+        btn.textContent = isMine ? "#" + i : (isTaken ? "#" + i + " Taken" : "#" + i);
+        btn.disabled = isTaken;
+        if (!isTaken) {
+          btn.dataset.action = "pick-cartel";
+          btn.dataset.cartel = String(i);
+        }
+        frag.appendChild(btn);
+      }
+      picker.appendChild(frag);
+
+      const chosenBox = document.getElementById("only-chosen-cartel");
+      const chosenGrid = document.getElementById("chosen-only-grid");
+      if (myPickedCartel) {
+        chosenBox.style.display = "block";
+        document.getElementById("chosen-cartel-label").textContent = "Your Cartel #" + myPickedCartel;
+        chosenGrid.innerHTML = "";
+        getCartelGrid(myPickedCartel, selectedStake).forEach(val => {
+          const sq = document.createElement("div");
+          sq.className = "sq";
+          sq.textContent = val;
+          chosenGrid.appendChild(sq);
+        });
+      } else {
+        chosenBox.style.display = "none";
+      }
+    }
+
+    function renderWhiteRoom() {
+      syncCountdownAndGameState();
+      const count = getActivePlayerIds().length;
+      const possibleWin = getPossibleWinAmount();
+      const calledSet = new Set(gameStarted ? calledNumbers : []);
+      const displayCall = gameStarted && currentLuckyNumber ? currentLuckyNumber : "-";
+
+      document.getElementById("room-header").textContent = selectedStake + " ETB Room";
+      document.getElementById("possible-win-val").textContent = possibleWin + " ETB";
+      document.getElementById("current-call-box").textContent = displayCall;
+
+      const winnerValEl = document.getElementById("round-winner-val");
+      const winnerBannerEl = document.getElementById("winner-announce-banner");
+      if (roundWinner) {
+        winnerValEl.textContent = roundWinner.username + " (" + roundWinner.amount + " ETB)";
+        winnerBannerEl.textContent =
+          "Winner: " + roundWinner.username + " won " + roundWinner.amount + " ETB on Cartel #" + roundWinner.cartel + "!";
+        winnerBannerEl.style.display = "block";
+      } else {
+        winnerValEl.textContent = "No winner yet";
+        winnerBannerEl.style.display = "none";
+      }
+
+      if (!gameStarted && countdownEndsAt) {
+        const secLeft = Math.max(1, Math.ceil((countdownEndsAt - Date.now()) / 1000));
+        document.getElementById("room-sub-info").textContent =
+          "2 players joined (" + count + ") • Round starting countdown";
+        document.getElementById("room-countdown-bar").textContent =
+          "Round starting in " + secLeft + "s...";
+      } else if (!gameStarted) {
+        document.getElementById("room-sub-info").textContent =
+          count === 1
+            ? "1 more player to start the round (" + count + "/" + MIN_PLAYERS + ")"
+            : "Need at least 2 players to start (" + count + "/" + MIN_PLAYERS + ")";
+        document.getElementById("room-countdown-bar").textContent =
+          count === 1 ? "1 more player to start the round" : "Waiting for 2 players to start...";
+      } else {
+        document.getElementById("room-sub-info").textContent =
+          "Live round • Players: " + count + " • Possible Win: " + possibleWin + " ETB";
+        document.getElementById("room-countdown-bar").textContent =
+          "Calling Lucky Number: " + displayCall + " (" + calledNumbers.length + " / 75 Called)";
+      }
+
+      const b75 = document.getElementById("board-1-75");
+      b75.innerHTML = "";
+      for (let n = 1; n <= 75; n++) {
+        const cell = document.createElement("div");
+        cell.className = "n75" + (calledSet.has(n) ? " called" : "");
+        cell.textContent = n;
+        b75.appendChild(cell);
+      }
+
+      const cartelPanel = document.getElementById("room-cartel-panel");
+      const cGrid = document.getElementById("my-room-cartel-grid");
+      cGrid.innerHTML = "";
+      if (myPickedCartel) {
+        cartelPanel.style.display = "block";
+        document.getElementById("my-room-cartel-title").textContent =
+          "Your Cartel #" + myPickedCartel + (autoMarkEnabled ? " (Auto-Marked)" : "");
+        const grid = getCartelGrid(myPickedCartel, selectedStake);
+        let markedCount = 0;
+        grid.forEach(val => {
+          const isMarked = gameStarted && autoMarkEnabled && (val === "FREE" || calledSet.has(val));
+          if (isMarked) markedCount++;
+          const sq = document.createElement("div");
+          sq.className = "sq" + (isMarked ? " marked" : "");
+          sq.textContent = val;
+          cGrid.appendChild(sq);
+        });
+
+        if (gameStarted && autoMarkEnabled && !roundWinner && checkBingoWin(grid, calledSet)) {
+          recordWinnerIfNeeded(userId, myPickedCartel, possibleWin);
+        }
+
+        updateBingoButtonState(grid, calledSet);
+
+        if (roundWinner) {
+          document.getElementById("room-status").textContent =
+            "Round won by
