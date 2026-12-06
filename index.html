@@ -113,9 +113,7 @@
       background: #ffffff;
       color: #0d1117;
       border-color: #ffffff;
-    }
-    .c-btn.white-taken {
-      opacity: 0.85;
+      opacity: 0.9;
       cursor: not-allowed;
     }
     .chosen-strip {
@@ -146,6 +144,80 @@
       font-size: 13px;
     }
     .sq.marked { background: var(--green); border-color: #4ade80; color: #fff; }
+
+    /* White Room Theme */
+    .card.white-room {
+      background: #ffffff;
+      color: #0f172a;
+      border: 2px solid #cbd5e1;
+    }
+    .white-room .sub {
+      color: #475569;
+    }
+    .white-room .btn.sec {
+      background: #f1f5f9;
+      color: #0f172a;
+      border: 1px solid #cbd5e1;
+    }
+    .white-room .room-timer-bar {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      color: #15803d;
+    }
+    .white-room .medium-call-box {
+      width: 128px;
+      height: 86px;
+      border-radius: 12px;
+      background: #f8fafc;
+      border: 2px solid #16a34a;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    .white-room .medium-call-num {
+      font-size: 32px;
+      font-weight: 800;
+      color: #15803d;
+      line-height: 1.1;
+    }
+    .white-room .grid-1-75 {
+      display: grid;
+      grid-template-columns: repeat(10, 1fr);
+      gap: 4px;
+      margin-top: 8px;
+    }
+    .white-room .n75 {
+      padding: 8px 2px;
+      border-radius: 6px;
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      text-align: center;
+      font-size: 12px;
+      font-weight: 800;
+      color: #334155;
+    }
+    .white-room .n75.called {
+      background: #2563eb;
+      color: #ffffff;
+      border-color: #1d4ed8;
+    }
+    .white-room .sq {
+      background: #f8fafc;
+      color: #0f172a;
+      border: 1px solid #cbd5e1;
+      font-weight: 800;
+    }
+    .white-room .sq.marked {
+      background: #16a34a;
+      color: #ffffff;
+      border-color: #15803d;
+    }
+    .white-room .status {
+      color: #15803d;
+      font-weight: 700;
+    }
+
     .room-top {
       display: flex;
       justify-content: space-between;
@@ -166,8 +238,8 @@
       color: #4ade80;
     }
     .medium-call-box {
-      width: 110px;
-      height: 76px;
+      width: 120px;
+      height: 82px;
       border-radius: 12px;
       background: var(--card-2);
       border: 2px solid #4ade80;
@@ -177,15 +249,15 @@
       justify-content: center;
     }
     .medium-call-num {
-      font-size: 28px;
+      font-size: 30px;
       font-weight: 800;
       color: #4ade80;
       line-height: 1.1;
     }
     .room-split {
       display: grid;
-      grid-template-columns: 1.2fr 1fr;
-      gap: 10px;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 12px;
       align-items: start;
     }
     @media (max-width: 520px) {
@@ -194,16 +266,16 @@
     .grid-1-75 {
       display: grid;
       grid-template-columns: repeat(10, 1fr);
-      gap: 3px;
+      gap: 4px;
       margin-top: 8px;
     }
     .n75 {
-      padding: 5px 2px;
-      border-radius: 5px;
+      padding: 7px 2px;
+      border-radius: 6px;
       background: var(--bg);
-      border: 1px solid rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.08);
       text-align: center;
-      font-size: 10px;
+      font-size: 11px;
       font-weight: 700;
       color: var(--muted);
     }
@@ -249,9 +321,9 @@
   <p class="sub" id="greet">Welcome, Player!</p>
 
   <div class="tabs">
-    <button class="tab-btn active" data-tab="home">Home</button>
-    <button class="tab-btn" data-tab="wallet">Wallet</button>
-    <button class="tab-btn" data-tab="profile">Profile</button>
+    <button type="button" class="tab-btn active" data-tab="home">Home</button>
+    <button type="button" class="tab-btn" data-tab="wallet">Wallet</button>
+    <button type="button" class="tab-btn" data-tab="profile">Profile</button>
   </div>
 
   <!-- HOME -->
@@ -286,38 +358,38 @@
       <div id="only-chosen-cartel" style="display:none;">
         <div class="chosen-strip">
           <strong id="chosen-cartel-label">Cartel #1</strong>
-          <button type="button" class="btn sm green" id="go-to-room-btn">verify the cartels and go to the bot</button>
+          <button type="button" class="btn sm green" id="go-to-room-btn">verfiy the cartels and go to the room</button>
         </div>
         <div class="grid-5" id="chosen-only-grid"></div>
       </div>
       <div class="status" id="cartel-status"></div>
     </div>
 
-    <div class="card" id="room-screen" style="display:none;">
+    <div class="card white-room" id="room-screen" style="display:none;">
       <div class="room-top">
         <div>
           <strong id="room-header">10 ETB Room</strong>
-          <div class="sub" style="margin:2px 0 0;">Shared lucky numbers call automatically</div>
+          <div class="sub" style="margin:2px 0 0;">Lucky numbers call automatically and mark your cartel</div>
         </div>
         <button type="button" class="btn sm sec" id="exit-room-btn">Lobby</button>
       </div>
 
-      <div class="room-timer-bar" id="room-countdown-bar">Waiting for 2+ verified players (50s)</div>
+      <div class="room-timer-bar" id="room-countdown-bar">Round Active — Lucky Numbers Calling</div>
 
       <div style="display:flex; justify-content:center; margin-bottom:12px;">
         <div class="medium-call-box">
-          <span style="font-size:11px; color:var(--muted);">CALLING</span>
+          <span style="font-size:11px; color:#475569; font-weight:700;">LUCKY NUMBER</span>
           <span class="medium-call-num" id="current-call-box">-</span>
         </div>
       </div>
 
       <div class="room-split">
         <div>
-          <strong style="font-size:13px;">Board (1–75)</strong>
+          <strong style="font-size:14px;">Board (1–75)</strong>
           <div class="grid-1-75" id="board-1-75"></div>
         </div>
         <div id="room-cartel-panel">
-          <strong style="font-size:13px;" id="my-room-cartel-title">Your Cartel</strong>
+          <strong style="font-size:14px;" id="my-room-cartel-title">Your Cartel (Auto-Marked)</strong>
           <div class="grid-5" id="my-room-cartel-grid"></div>
         </div>
       </div>
@@ -522,6 +594,62 @@
         return stakeVal === 100 ? 200 : 300;
       }
 
+      function openRoomView(room, status) {
+        const myCartel = room && room.picks ? room.picks[userId] : null;
+        document.getElementById("stakes-screen").style.display = "none";
+        document.getElementById("cartel-screen").style.display = "none";
+        document.getElementById("room-screen").style.display = "block";
+        document.getElementById("room-header").textContent = `${selectedStake} ETB Room`;
+
+        const roomBarEl = document.getElementById("room-countdown-bar");
+        if (status && status.phase === "countdown") {
+          roomBarEl.textContent = `Round starts in: ${status.secondsLeft}s — Auto-mark ready`;
+        } else if (status && status.phase === "live") {
+          roomBarEl.textContent = "Round Live — Lucky Numbers Calling & Auto-Marking Cartel";
+        } else {
+          roomBarEl.textContent = "Room Ready — Lucky Numbers Calling & Auto-Marking Cartel";
+        }
+
+        const calledList = status && status.calledList && status.calledList.length
+          ? status.calledList
+          : buildSharedCallOrder((room && room.seed) || 123456).slice(0, 1);
+        const calledSet = new Set(calledList);
+        const currentNumber = (status && status.currentCall) || calledList[calledList.length - 1] || "-";
+
+        document.getElementById("current-call-box").textContent = currentNumber;
+
+        const b75 = document.getElementById("board-1-75");
+        b75.innerHTML = "";
+        for (let n = 1; n <= 75; n++) {
+          const cell = document.createElement("div");
+          cell.className = "n75" + (calledSet.has(n) ? " called" : "");
+          cell.textContent = n;
+          b75.appendChild(cell);
+        }
+
+        const cartelPanel = document.getElementById("room-cartel-panel");
+        const cGrid = document.getElementById("my-room-cartel-grid");
+        cGrid.innerHTML = "";
+        if (myCartel) {
+          cartelPanel.style.display = "block";
+          document.getElementById("my-room-cartel-title").textContent = `Your Cartel #${myCartel} (Auto-Marked)`;
+          let markedCount = 0;
+          getCartelGrid(myCartel, selectedStake).forEach(v => {
+            const isMarked = v === "FREE" || calledSet.has(v);
+            if (isMarked) markedCount++;
+            const sq = document.createElement("div");
+            sq.className = "sq" + (isMarked ? " marked" : "");
+            sq.textContent = v;
+            cGrid.appendChild(sq);
+          });
+          document.getElementById("room-status").textContent =
+            `Auto-marked spots on Cartel #${myCartel}: ${markedCount} / 25`;
+        } else {
+          cartelPanel.style.display = "none";
+          document.getElementById("room-status").textContent = "";
+        }
+      }
+
       function computeLiveRoundStatus(room) {
         const verifiedCount = Object.keys(room.verified || {}).length;
         const now = Date.now();
@@ -573,24 +701,15 @@
 
         const joinedEl = document.getElementById("players-joined-label");
         const dispEl = document.getElementById("countdown-display");
-        const roomBarEl = document.getElementById("room-countdown-bar");
 
         joinedEl.textContent = `Verified players: ${status.verifiedCount} / ${MIN_VERIFIED_PLAYERS} minimum`;
 
         if (status.phase === "waiting") {
           dispEl.textContent = "Waiting for 2 verified (50s)";
-          roomBarEl.textContent = "Waiting for 2+ verified players (50s)";
         } else if (status.phase === "countdown") {
           dispEl.textContent = `${status.secondsLeft}s`;
-          roomBarEl.textContent = `Round starts in: ${status.secondsLeft}s`;
         } else {
           dispEl.textContent = "LIVE CALLING";
-          roomBarEl.textContent = "Round Live — Same Lucky Numbers Calling on All Devices";
-          if (room.verified && room.verified[userId] && document.getElementById("cartel-screen").style.display !== "none") {
-            document.getElementById("cartel-screen").style.display = "none";
-            document.getElementById("room-screen").style.display = "block";
-            document.getElementById("room-header").textContent = `${selectedStake} ETB Room`;
-          }
         }
 
         const picker = document.getElementById("cartel-picker");
@@ -599,19 +718,22 @@
         for (let i = 1; i <= maxCartels; i++) {
           const isMine = myCartel === i;
           const isTaken = takenByOthers.has(i);
+          const isLocked = isMine || isTaken;
           const btn = document.createElement("button");
           btn.type = "button";
           btn.className = "c-btn" + (isMine ? " white-chosen" : "") + (isTaken ? " white-taken" : "");
-          btn.textContent = isTaken ? `#${i} Taken` : `#${i}`;
-          btn.disabled = isTaken;
-          btn.addEventListener("click", () => handlePickCartel(i));
+          btn.textContent = isMine ? `#${i} Locked` : (isTaken ? `#${i} Taken` : `#${i}`);
+          btn.disabled = isLocked;
+          if (!isLocked) {
+            btn.addEventListener("click", () => handlePickCartel(i));
+          }
           picker.appendChild(btn);
         }
 
         if (myCartel) {
           document.getElementById("only-chosen-cartel").style.display = "block";
           document.getElementById("chosen-cartel-label").textContent =
-            room.verified && room.verified[userId] ? `Cartel #${myCartel} (Verified)` : `Cartel #${myCartel}`;
+            room.verified && room.verified[userId] ? `Cartel #${myCartel} (Locked & Verified)` : `Cartel #${myCartel} (Locked)`;
           const nums = getCartelGrid(myCartel, selectedStake);
           const gridEl = document.getElementById("chosen-only-grid");
           gridEl.innerHTML = "";
@@ -625,38 +747,21 @@
           document.getElementById("only-chosen-cartel").style.display = "none";
         }
 
-        const calledSet = new Set(status.calledList);
-        document.getElementById("current-call-box").textContent = status.currentCall || "-";
-
-        const b75 = document.getElementById("board-1-75");
-        b75.innerHTML = "";
-        for (let n = 1; n <= 75; n++) {
-          const cell = document.createElement("div");
-          cell.className = "n75" + (calledSet.has(n) ? " called" : "");
-          cell.textContent = n;
-          b75.appendChild(cell);
-        }
-
-        const cartelPanel = document.getElementById("room-cartel-panel");
-        const cGrid = document.getElementById("my-room-cartel-grid");
-        cGrid.innerHTML = "";
-        if (myCartel) {
-          cartelPanel.style.display = "block";
-          document.getElementById("my-room-cartel-title").textContent = `Your Cartel #${myCartel}`;
-          getCartelGrid(myCartel, selectedStake).forEach(v => {
-            const isMarked = v === "FREE" || calledSet.has(v);
-            const sq = document.createElement("div");
-            sq.className = "sq" + (isMarked ? " marked" : "");
-            sq.textContent = v;
-            cGrid.appendChild(sq);
-          });
-        } else {
-          cartelPanel.style.display = "none";
+        if (document.getElementById("room-screen").style.display !== "none") {
+          openRoomView(room, status);
         }
       }
 
       async function handlePickCartel(cartelNum) {
+        if (currentRoomData && currentRoomData.picks && currentRoomData.picks[userId]) {
+          return;
+        }
         const room = await readRoom(selectedStake);
+        if (room.picks && room.picks[userId]) {
+          renderAllFromRoom(room);
+          openRoomView(room, computeLiveRoundStatus(room));
+          return;
+        }
         const takenByOther = Object.entries(room.picks || {}).some(
           ([pid, c]) => pid !== userId && Number(c) === cartelNum
         );
@@ -668,8 +773,8 @@
         room.picks = room.picks || {};
         room.picks[userId] = cartelNum;
         await writeRoom(selectedStake, room);
-        document.getElementById("cartel-status").textContent = `Cartel #${cartelNum} marked white for everyone! Tap "verify the cartels and go to the bot" to lock in.`;
         renderAllFromRoom(room);
+        openRoomView(room, computeLiveRoundStatus(room));
       }
 
       async function syncRoomNow() {
@@ -745,19 +850,8 @@
         }
 
         await writeRoom(selectedStake, room);
-        document.getElementById("cartel-status").textContent = `Cartel #${myCartel} verified! Waiting for round start...`;
         renderAllFromRoom(room);
-
-        if (tg && typeof tg.sendData === "function") {
-          try {
-            tg.sendData(JSON.stringify({
-              type: "verify_cartel_and_go_bot",
-              stake: selectedStake,
-              cartel: myCartel,
-              userId: userId
-            }));
-          } catch (e) {}
-        }
+        openRoomView(room, computeLiveRoundStatus(room));
       });
 
       document.getElementById("open-dep").addEventListener("click", () => {
