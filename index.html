@@ -14,7 +14,6 @@
       --muted: #8b949e;
       --blue: #2563eb;
       --green: #16a34a;
-      --taken: #3b2329;
       --border: rgba(255,255,255,0.1);
     }
     * { box-sizing: border-box; }
@@ -109,7 +108,6 @@
       font-size: 12px;
       cursor: pointer;
     }
-    /* Marked white for chosen/taken cartels */
     .c-btn.white-chosen,
     .c-btn.white-taken {
       background: #ffffff;
@@ -258,14 +256,12 @@
 
   <!-- HOME -->
   <div id="home" class="panel active">
-    <!-- 1. Stakes -->
     <div class="card" id="stakes-screen">
       <strong>Select Stake</strong>
       <div class="sub" style="margin:4px 0 10px;">Tap Play on any stake</div>
       <div id="stakes-list"></div>
     </div>
 
-    <!-- 2. Choose Cartel -> Only Chosen Cartel Numbers + verify the cartels and go to the bot + 2-Player Countdown -->
     <div class="card" id="cartel-screen" style="display:none;">
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
         <strong id="cartel-stake-title">Stake</strong>
@@ -274,10 +270,10 @@
 
       <div class="countdown-banner">
         <div>
-          <div class="sub" id="players-joined-label" style="margin:0;">Players joined: 0 / 2 minimum</div>
-          <div class="countdown-val" id="countdown-display">Need 2+ Players (50s)</div>
+          <div class="sub" id="players-joined-label" style="margin:0;">Verified players: 0 / 2 minimum</div>
+          <div class="countdown-val" id="countdown-display">Waiting for 2 verified (50s)</div>
         </div>
-        <button class="btn sm sec" id="add-other-player-btn">+1 Player</button>
+        <button class="btn sm sec" id="reset-round-btn" title="Start fresh round">New Round</button>
       </div>
 
       <div class="cartel-picker-grid" id="cartel-picker"></div>
@@ -292,7 +288,6 @@
       <div class="status" id="cartel-status"></div>
     </div>
 
-    <!-- 3. Room: Live Countdown + Medium Current Call Box + 1-75 Board + Player's Cartel -->
     <div class="card" id="room-screen" style="display:none;">
       <div class="room-top">
         <div>
@@ -302,7 +297,7 @@
         <button class="btn sm sec" id="exit-room-btn">Lobby</button>
       </div>
 
-      <div class="room-timer-bar" id="room-countdown-bar">Need 2+ players for 50s countdown</div>
+      <div class="room-timer-bar" id="room-countdown-bar">Waiting for 2+ verified players (50s)</div>
 
       <div style="display:flex; justify-content:center; margin-bottom:12px;">
         <div class="medium-call-box">
@@ -393,6 +388,8 @@
   </div>
 
   <script>
+    const FIREBASE_DB_URL = "https://firebingo-cef9a-default-rtdb.firebaseio.com";
+
     const tg = window.Telegram?.WebApp;
     if (tg) {
       tg.ready();
@@ -402,7 +399,9 @@
     const u = tg?.initDataUnsafe?.user;
     const firstName = u?.first_name || "Player";
     const username = u?.username ? "@" + u.username : "No username";
-    const userId = u?.id || "guest";
+    const fallbackId = localStorage.getItem("fb_device_uid") || ("dev_" + Math.random().toString(36).slice(2, 10));
+    localStorage.setItem("fb_device_uid", fallbackId);
+    const userId = String(u?.id || fallbackId);
 
     document.getElementById("greet").textContent = "Welcome, " + firstName + "!";
     document.getElementById("pr-name").textContent = "Name: " + firstName;
@@ -419,37 +418,65 @@
     });
 
     const BACKUP_STAKES = [10, 30, 50, 100];
-    const MIN_PLAYERS_FOR_COUNTDOWN = 2;
+    const MIN_VERIFIED_PLAYERS = 2;
+    const COUNTDOWN_SECONDS = 50;
+    const CALL_INTERVAL_MS = 3000;
 
-    const SHARED_CALL_ORDER = (() => {
+    function buildSharedCallOrder(seedVal) {
       const arr = Array.from({ length: 75 }, (_, i) => i + 1);
+      let s = seedVal || 123456;
       for (let i = arr.length - 1; i > 0; i--) {
-        const j = (i * 37 + 19) % (i + 1);
+        s = (s * 1664525 + 1013904223) % 4294967296;
+        const j = s % (i + 1);
         [arr[i], arr[j]] = [arr[j], arr[i]];
       }
       return arr;
-    })();
-
-    const roundStateByStake = {};
-    function getRoundState(stakeVal) {
-      if (!roundStateByStake[stakeVal]) {
-        roundStateByStake[stakeVal] = {
-          stake: stakeVal,
-          selectedCartel: null,
-          takenCartels: new Set(),
-          otherPlayers: 0,
-          secondsLeft: 50,
-          timerId: null,
-          autoCallId: null,
-          callIndex: -1,
-          calledSet: new Set(),
-          liveStarted: false
-        };
-      }
-      return roundStateByStake[stakeVal];
     }
 
     let selectedStake = null;
+    let currentRoomData = null;
+    let pollInterval = null;
+    let uiTickInterval = null;
+
+    function defaultRoom(stakeVal) {
+      return {
+        stake: stakeVal,
+        seed: stakeVal * 7919 + 42,
+        picks: {},
+        verified: {},
+        countdownEnd: null
+      };
+    }
+
+    function localStorageKey(stakeVal) {
+      return "firebingo_shared_room_" + stakeVal;
+    }
+
+    async function readRoom(stakeVal) {
+      try {
+        const res = await fetch(`${FIREBASE_DB_URL}/rooms/${stakeVal}.json`, { cache: "no-store" });
+        if (res.ok) {
+          const data = await res.json();
+          const merged = Object.assign(defaultRoom(stakeVal), data || {});
+          localStorage.setItem(localStorageKey(stakeVal), JSON.stringify(merged));
+          return merged;
+        }
+      } catch (e) {}
+      const raw = localStorage.getItem(localStorageKey(stakeVal));
+      return Object.assign(defaultRoom(stakeVal), raw ? JSON.parse(raw) : {});
+    }
+
+    async function writeRoom(stakeVal, roomObj) {
+      localStorage.setItem(localStorageKey(stakeVal), JSON.stringify(roomObj));
+      currentRoomData = roomObj;
+      try {
+        await fetch(`${FIREBASE_DB_URL}/rooms/${stakeVal}.json`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(roomObj)
+        });
+      } catch (e) {}
+    }
 
     function getCartelGrid(cartelNum, stakeVal) {
       const ranges = [[1,15],[16,30],[31,45],[46,60],[61,75]];
@@ -479,158 +506,176 @@
       return stakeVal === 100 ? 200 : 300;
     }
 
-    function getPlayersCount(st) {
-      return (st.selectedCartel !== null ? 1 : 0) + st.otherPlayers;
+    function computeLiveRoundStatus(room) {
+      const verifiedCount = Object.keys(room.verified || {}).length;
+      const now = Date.now();
+
+      if (!room.countdownEnd || verifiedCount < MIN_VERIFIED_PLAYERS) {
+        return {
+          verifiedCount,
+          phase: "waiting",
+          secondsLeft: COUNTDOWN_SECONDS,
+          calledList: [],
+          currentCall: null
+        };
+      }
+
+      const msRemaining = room.countdownEnd - now;
+      if (msRemaining > 0) {
+        return {
+          verifiedCount,
+          phase: "countdown",
+          secondsLeft: Math.ceil(msRemaining / 1000),
+          calledList: [],
+          currentCall: null
+        };
+      }
+
+      const elapsedAfterZero = now - room.countdownEnd;
+      const order = buildSharedCallOrder(room.seed);
+      const countCalled = Math.min(75, Math.floor(elapsedAfterZero / CALL_INTERVAL_MS) + 1);
+      const calledList = order.slice(0, countCalled);
+      return {
+        verifiedCount,
+        phase: "live",
+        secondsLeft: 0,
+        calledList,
+        currentCall: calledList[calledList.length - 1]
+      };
     }
 
-    function updateTimerDisplays(st) {
-      if (selectedStake !== st.stake) return;
-      const count = getPlayersCount(st);
+    function renderAllFromRoom(room) {
+      if (!room || selectedStake !== room.stake) return;
+      const picks = room.picks || {};
+      const myCartel = picks[userId] || null;
+      const takenByOthers = new Set();
+      Object.entries(picks).forEach(([pid, cNum]) => {
+        if (pid !== userId && cNum) takenByOthers.add(Number(cNum));
+      });
+
+      const status = computeLiveRoundStatus(room);
+
       const joinedEl = document.getElementById("players-joined-label");
       const dispEl = document.getElementById("countdown-display");
       const roomBarEl = document.getElementById("room-countdown-bar");
 
-      if (joinedEl) {
-        joinedEl.textContent = `Players joined: ${count} / ${MIN_PLAYERS_FOR_COUNTDOWN} minimum`;
-      }
+      joinedEl.textContent = `Verified players: ${status.verifiedCount} / ${MIN_VERIFIED_PLAYERS} minimum`;
 
-      if (st.liveStarted) {
-        if (dispEl) dispEl.textContent = "LIVE CALLING";
-        if (roomBarEl) roomBarEl.textContent = "Round Live — Lucky Numbers Calling Automatically";
-        return;
-      }
-
-      if (count >= MIN_PLAYERS_FOR_COUNTDOWN) {
-        if (dispEl) dispEl.textContent = `${st.secondsLeft}s`;
-        if (roomBarEl) roomBarEl.textContent = `Starts in: ${st.secondsLeft}s`;
+      if (status.phase === "waiting") {
+        dispEl.textContent = "Waiting for 2 verified (50s)";
+        roomBarEl.textContent = "Waiting for 2+ verified players (50s)";
+      } else if (status.phase === "countdown") {
+        dispEl.textContent = `${status.secondsLeft}s`;
+        roomBarEl.textContent = `Round starts in: ${status.secondsLeft}s`;
       } else {
-        if (dispEl) dispEl.textContent = "Need 2+ Players (50s)";
-        if (roomBarEl) roomBarEl.textContent = "Need 2+ players for 50s countdown";
-      }
-    }
-
-    function callNextLuckyNumberForStake(st) {
-      if (st.callIndex + 1 >= SHARED_CALL_ORDER.length) {
-        if (st.autoCallId !== null) {
-          clearInterval(st.autoCallId);
-          st.autoCallId = null;
+        dispEl.textContent = "LIVE CALLING";
+        roomBarEl.textContent = "Round Live — Same Lucky Numbers Calling on All Devices";
+        if (room.verified?.[userId] && document.getElementById("cartel-screen").style.display !== "none") {
+          document.getElementById("cartel-screen").style.display = "none";
+          document.getElementById("room-screen").style.display = "block";
+          document.getElementById("room-header").textContent = `${selectedStake} ETB Room`;
         }
-        return;
-      }
-      st.callIndex += 1;
-      const num = SHARED_CALL_ORDER[st.callIndex];
-      st.calledSet.add(num);
-      if (selectedStake === st.stake) {
-        document.getElementById("current-call-box").textContent = num;
-        renderRoomBoards();
-      }
-    }
-
-    function startAutoCalling(st) {
-      st.liveStarted = true;
-      updateTimerDisplays(st);
-      if (st.autoCallId !== null) return;
-      if (st.callIndex === -1) {
-        callNextLuckyNumberForStake(st);
-      }
-      st.autoCallId = setInterval(() => {
-        callNextLuckyNumberForStake(st);
-      }, 3000);
-    }
-
-    function ensureTwoPlayerCountdown(st) {
-      const count = getPlayersCount(st);
-
-      if (st.liveStarted) {
-        updateTimerDisplays(st);
-        return;
       }
 
-      if (count < MIN_PLAYERS_FOR_COUNTDOWN) {
-        if (st.timerId !== null) {
-          clearInterval(st.timerId);
-          st.timerId = null;
-        }
-        st.secondsLeft = 50;
-        updateTimerDisplays(st);
-        return;
-      }
-
-      updateTimerDisplays(st);
-      if (st.timerId !== null) return;
-
-      st.timerId = setInterval(() => {
-        if (getPlayersCount(st) < MIN_PLAYERS_FOR_COUNTDOWN) {
-          clearInterval(st.timerId);
-          st.timerId = null;
-          st.secondsLeft = 50;
-          updateTimerDisplays(st);
-          return;
-        }
-
-        st.secondsLeft = Math.max(0, st.secondsLeft - 1);
-        updateTimerDisplays(st);
-
-        if (st.secondsLeft === 0) {
-          clearInterval(st.timerId);
-          st.timerId = null;
-          startAutoCalling(st);
-          if (selectedStake === st.stake && st.selectedCartel !== null) {
-            enterRoomScreen();
-          }
-        }
-      }, 1000);
-    }
-
-    function renderChosenCartelPreview(st) {
-      if (st.selectedCartel === null) {
-        document.getElementById("only-chosen-cartel").style.display = "none";
-        return;
-      }
-      document.getElementById("only-chosen-cartel").style.display = "block";
-      document.getElementById("chosen-cartel-label").textContent = `Cartel #${st.selectedCartel} (Locked)`;
-      const nums = getCartelGrid(st.selectedCartel, st.stake);
-      const gridEl = document.getElementById("chosen-only-grid");
-      gridEl.innerHTML = "";
-      nums.forEach(n => {
-        const cell = document.createElement("div");
-        cell.className = "sq";
-        cell.textContent = n;
-        gridEl.appendChild(cell);
-      });
-    }
-
-    function renderCartelButtons() {
-      const st = getRoundState(selectedStake);
       const picker = document.getElementById("cartel-picker");
       picker.innerHTML = "";
       const maxCartels = getCartelCountForStake(selectedStake);
-
       for (let i = 1; i <= maxCartels; i++) {
-        const isMyPick = st.selectedCartel === i;
-        const isTakenByOther = st.takenCartels.has(i) && !isMyPick;
-        const cBtn = document.createElement("button");
-        cBtn.className = "c-btn" + (isMyPick ? " white-chosen" : "") + (isTakenByOther ? " white-taken" : "");
-        cBtn.textContent = isTakenByOther ? `#${i} Taken` : `#${i}`;
-        cBtn.disabled = isTakenByOther;
-        cBtn.onclick = () => {
-          if (st.takenCartels.has(i) && !isMyPick) {
-            document.getElementById("cartel-status").textContent = `Cartel #${i} is already marked white and chosen by another player.`;
-            return;
-          }
-          // Clicking a cartel locks it white for everyone (cannot be taken by others)
-          if (st.selectedCartel !== null && st.selectedCartel !== i) {
-            st.takenCartels.delete(st.selectedCartel);
-          }
-          st.selectedCartel = i;
-          st.takenCartels.add(i);
-          renderChosenCartelPreview(st);
-          document.getElementById("cartel-status").textContent = `Cartel #${i} is now marked white & locked so no other player can choose it.`;
-          renderCartelButtons();
-          ensureTwoPlayerCountdown(st);
-        };
-        picker.appendChild(cBtn);
+        const isMine = myCartel === i;
+        const isTaken = takenByOthers.has(i);
+        const btn = document.createElement("button");
+        btn.className = "c-btn" + (isMine ? " white-chosen" : "") + (isTaken ? " white-taken" : "");
+        btn.textContent = isTaken ? `#${i} Taken` : `#${i}`;
+        btn.disabled = isTaken;
+        btn.onclick = () => handlePickCartel(i);
+        picker.appendChild(btn);
       }
+
+      if (myCartel) {
+        document.getElementById("only-chosen-cartel").style.display = "block";
+        document.getElementById("chosen-cartel-label").textContent =
+          room.verified?.[userId] ? `Cartel #${myCartel} (Verified)` : `Cartel #${myCartel}`;
+        const nums = getCartelGrid(myCartel, selectedStake);
+        const gridEl = document.getElementById("chosen-only-grid");
+        gridEl.innerHTML = "";
+        nums.forEach(n => {
+          const cell = document.createElement("div");
+          cell.className = "sq";
+          cell.textContent = n;
+          gridEl.appendChild(cell);
+        });
+      } else {
+        document.getElementById("only-chosen-cartel").style.display = "none";
+      }
+
+      const calledSet = new Set(status.calledList);
+      document.getElementById("current-call-box").textContent = status.currentCall || "-";
+
+      const b75 = document.getElementById("board-1-75");
+      b75.innerHTML = "";
+      for (let n = 1; n <= 75; n++) {
+        const cell = document.createElement("div");
+        cell.className = "n75" + (calledSet.has(n) ? " called" : "");
+        cell.textContent = n;
+        b75.appendChild(cell);
+      }
+
+      const cartelPanel = document.getElementById("room-cartel-panel");
+      const cGrid = document.getElementById("my-room-cartel-grid");
+      cGrid.innerHTML = "";
+      if (myCartel) {
+        cartelPanel.style.display = "block";
+        document.getElementById("my-room-cartel-title").textContent = `Your Cartel #${myCartel}`;
+        getCartelGrid(myCartel, selectedStake).forEach(v => {
+          const isMarked = v === "FREE" || calledSet.has(v);
+          const sq = document.createElement("div");
+          sq.className = "sq" + (isMarked ? " marked" : "");
+          sq.textContent = v;
+          cGrid.appendChild(sq);
+        });
+      } else {
+        cartelPanel.style.display = "none";
+      }
+    }
+
+    async function handlePickCartel(cartelNum) {
+      const room = await readRoom(selectedStake);
+      const takenByOther = Object.entries(room.picks || {}).some(
+        ([pid, c]) => pid !== userId && Number(c) === cartelNum
+      );
+      if (takenByOther) {
+        document.getElementById("cartel-status").textContent = `Cartel #${cartelNum} is already chosen by another player.`;
+        renderAllFromRoom(room);
+        return;
+      }
+      room.picks = room.picks || {};
+      room.picks[userId] = cartelNum;
+      await writeRoom(selectedStake, room);
+      document.getElementById("cartel-status").textContent = `Cartel #${cartelNum} marked white for everyone! Tap "verify the cartels and go to the bot" to lock in.`;
+      renderAllFromRoom(room);
+    }
+
+    async function syncRoomNow() {
+      if (!selectedStake) return;
+      const room = await readRoom(selectedStake);
+      currentRoomData = room;
+      renderAllFromRoom(room);
+    }
+
+    function startSyncLoops() {
+      stopSyncLoops();
+      syncRoomNow();
+      pollInterval = setInterval(syncRoomNow, 1500);
+      uiTickInterval = setInterval(() => {
+        if (currentRoomData) renderAllFromRoom(currentRoomData);
+      }, 1000);
+    }
+
+    function stopSyncLoops() {
+      if (pollInterval) clearInterval(pollInterval);
+      if (uiTickInterval) clearInterval(uiTickInterval);
+      pollInterval = null;
+      uiTickInterval = null;
     }
 
     const stakesContainer = document.getElementById("stakes-list");
@@ -649,237 +694,32 @@
       const btn = e.target.closest(".play-btn");
       if (!btn) return;
       selectedStake = Number(btn.dataset.stake);
-      const st = getRoundState(selectedStake);
-
       document.getElementById("stakes-screen").style.display = "none";
       document.getElementById("room-screen").style.display = "none";
       document.getElementById("cartel-screen").style.display = "block";
       document.getElementById("cartel-stake-title").textContent = `${selectedStake} ETB — Choose Cartel`;
       document.getElementById("cartel-status").textContent = "";
-
-      renderChosenCartelPreview(st);
-      renderCartelButtons();
-      ensureTwoPlayerCountdown(st);
+      startSyncLoops();
     };
 
-    document.getElementById("add-other-player-btn").onclick = () => {
-      const st = getRoundState(selectedStake);
-      const maxCartels = getCartelCountForStake(selectedStake);
-      for (let attempt = 0; attempt < 600; attempt++) {
-        const candidate = Math.floor(Math.random() * maxCartels) + 1;
-        if (!st.takenCartels.has(candidate)) {
-          st.takenCartels.add(candidate);
-          st.otherPlayers += 1;
-          document.getElementById("cartel-status").textContent = `Another player chose Cartel #${candidate} (marked white & locked). Players joined: ${getPlayersCount(st)} / ${MIN_PLAYERS_FOR_COUNTDOWN}.`;
-          break;
-        }
+    document.getElementById("go-to-room-btn").onclick = async () => {
+      const room = await readRoom(selectedStake);
+      const myCartel = room.picks?.[userId];
+      if (!myCartel) {
+        document.getElementById("cartel-status").textContent = "Choose a cartel first.";
+        return;
       }
-      renderCartelButtons();
-      ensureTwoPlayerCountdown(st);
-    };
+      room.verified = room.verified || {};
+      room.verified[userId] = true;
 
-    document.getElementById("back-to-stakes").onclick = () => {
-      renderStakesLobby();
-      document.getElementById("cartel-screen").style.display = "none";
-      document.getElementById("stakes-screen").style.display = "block";
-    };
-
-    function renderRoomBoards() {
-      const st = getRoundState(selectedStake);
-      const b75 = document.getElementById("board-1-75");
-      b75.innerHTML = "";
-      for (let n = 1; n <= 75; n++) {
-        const cell = document.createElement("div");
-        cell.className = "n75" + (st.calledSet.has(n) ? " called" : "");
-        cell.textContent = n;
-        b75.appendChild(cell);
+      const verifiedCount = Object.keys(room.verified).length;
+      if (verifiedCount >= MIN_VERIFIED_PLAYERS && !room.countdownEnd) {
+        room.countdownEnd = Date.now() + COUNTDOWN_SECONDS * 1000;
       }
 
-      const cartelPanel = document.getElementById("room-cartel-panel");
-      const cGrid = document.getElementById("my-room-cartel-grid");
-      cGrid.innerHTML = "";
+      await writeRoom(selectedStake, room);
 
-      if (st.selectedCartel !== null) {
-        cartelPanel.style.display = "block";
-        document.getElementById("my-room-cartel-title").textContent = `Your Cartel #${st.selectedCartel}`;
-        const nums = getCartelGrid(st.selectedCartel, selectedStake);
-        nums.forEach(v => {
-          const isMarked = v === "FREE" || st.calledSet.has(v);
-          const sq = document.createElement("div");
-          sq.className = "sq" + (isMarked ? " marked" : "");
-          sq.textContent = v;
-          cGrid.appendChild(sq);
-        });
-      } else {
-        cartelPanel.style.display = "none";
-      }
-    }
-
-    function enterRoomScreen() {
-      const st = getRoundState(selectedStake);
-      document.getElementById("cartel-screen").style.display = "none";
-      document.getElementById("room-screen").style.display = "block";
-      document.getElementById("room-header").textContent = `${selectedStake} ETB Room`;
-      document.getElementById("current-call-box").textContent =
-        st.callIndex >= 0 ? SHARED_CALL_ORDER[st.callIndex] : "-";
-      document.getElementById("room-status").textContent =
-        st.selectedCartel !== null ? `Verified Cartel #${st.selectedCartel}` : "Watching round";
-      updateTimerDisplays(st);
-      renderRoomBoards();
-    }
-
-    document.getElementById("go-to-room-btn").onclick = () => {
-      const st = getRoundState(selectedStake);
-      if (tg && typeof tg.sendData === "function" && st.selectedCartel !== null) {
+      if (tg && typeof tg.sendData === "function") {
         tg.sendData(JSON.stringify({
           type: "verify_cartel_and_go_bot",
-          stake: selectedStake,
-          cartel: st.selectedCartel,
-          user_id: userId
-        }));
-      }
-      enterRoomScreen();
-    };
-
-    document.getElementById("exit-room-btn").onclick = () => {
-      renderStakesLobby();
-      document.getElementById("room-screen").style.display = "none";
-      document.getElementById("stakes-screen").style.display = "block";
-    };
-
-    // Wallet
-    const DEP_INFO = {
-      telebirr: { number: "0953431916", name: "Name: serkalem aray" },
-      cbe: { number: "1000127511447", name: "Name: seraklem araya" }
-    };
-    let depMethod = null;
-    let witMethod = null;
-
-    document.getElementById("open-dep").onclick = () => {
-      document.getElementById("wit-area").style.display = "none";
-      document.getElementById("dep-area").style.display = "block";
-      document.getElementById("dep-acct-card").style.display = "none";
-      document.getElementById("dep-msg").textContent = "";
-      document.querySelectorAll(".dep-pick").forEach(b => b.classList.remove("white-chosen"));
-    };
-
-    document.getElementById("open-wit").onclick = () => {
-      document.getElementById("dep-area").style.display = "none";
-      document.getElementById("wit-area").style.display = "block";
-      document.getElementById("wit-form").style.display = "none";
-      document.getElementById("wit-msg").textContent = "";
-      document.querySelectorAll(".wit-pick").forEach(b => b.classList.remove("white-chosen"));
-    };
-
-    document.querySelectorAll(".dep-pick").forEach(btn => {
-      btn.onclick = () => {
-        document.querySelectorAll(".dep-pick").forEach(b => b.classList.remove("white-chosen"));
-        btn.classList.add("white-chosen");
-        depMethod = btn.dataset.m;
-        const info = DEP_INFO[depMethod];
-        document.getElementById("dep-acc-num").textContent = info.number;
-        document.getElementById("dep-acc-name").textContent = info.name;
-        document.getElementById("dep-sms").value = "";
-        document.getElementById("dep-msg").textContent = "";
-        document.getElementById("dep-acct-card").style.display = "block";
-      };
-    });
-
-    document.getElementById("copy-acc-btn").onclick = () => {
-      if (!depMethod) return;
-      const num = DEP_INFO[depMethod].number;
-      navigator.clipboard?.writeText(num);
-      document.getElementById("dep-msg").className = "status";
-      document.getElementById("dep-msg").textContent = "Copied: " + num;
-    };
-
-    document.getElementById("send-dep-btn").onclick = () => {
-      const sms = document.getElementById("dep-sms").value.trim();
-      const msgEl = document.getElementById("dep-msg");
-      if (!depMethod || !sms) {
-        msgEl.className = "status err";
-        msgEl.textContent = "Choose a method and paste confirmation text.";
-        return;
-      }
-      msgEl.className = "status";
-      msgEl.textContent = "Deposit request sent for review.";
-      if (tg && typeof tg.sendData === "function") {
-        tg.sendData(JSON.stringify({
-          type: "deposit_request",
-          method: depMethod,
-          account: DEP_INFO[depMethod].number,
-          proof: sms,
-          user_id: userId
-        }));
-      }
-    };
-
-    document.querySelectorAll(".wit-pick").forEach(btn => {
-      btn.onclick = () => {
-        document.querySelectorAll(".wit-pick").forEach(b => b.classList.remove("white-chosen"));
-        btn.classList.add("white-chosen");
-        witMethod = btn.dataset.m;
-        document.getElementById("wit-form").style.display = "block";
-        document.getElementById("wit-msg").textContent = "";
-      };
-    });
-
-    document.getElementById("send-wit-btn").onclick = () => {
-      const amt = Number(document.getElementById("wit-amt").value);
-      const dest = document.getElementById("wit-dest").value.trim();
-      const msgEl = document.getElementById("wit-msg");
-      if (!witMethod || !amt || amt <= 0 || !dest) {
-        msgEl.className = "status err";
-        msgEl.textContent = "Select method, amount, and account.";
-        return;
-      }
-      msgEl.className = "status";
-      msgEl.textContent = "Withdraw request sent.";
-      if (tg && typeof tg.sendData === "function") {
-        tg.sendData(JSON.stringify({
-          type: "withdraw_request",
-          method: witMethod,
-          amount: amt,
-          destination: dest,
-          user_id: userId
-        }));
-      }
-    };
-
-    // Profile
-    const phoneKey = "firebingo_phone_" + userId;
-    const savedPhone = localStorage.getItem(phoneKey);
-    if (savedPhone) document.getElementById("pr-phone").textContent = "Phone: " + savedPhone;
-
-    document.getElementById("pr-phone-btn").onclick = () => {
-      if (tg?.requestContact) {
-        tg.requestContact((ok, data) => {
-          const ph = data?.responseUnsafe?.contact?.phone_number || (ok ? "Shared" : "");
-          if (ph) {
-            localStorage.setItem(phoneKey, ph);
-            document.getElementById("pr-phone").textContent = "Phone: " + ph;
-            document.getElementById("pr-phone-msg").textContent = "Phone saved.";
-          }
-        });
-      } else {
-        const ph = prompt("Enter phone number:");
-        if (ph) {
-          localStorage.setItem(phoneKey, ph);
-          document.getElementById("pr-phone").textContent = "Phone: " + ph;
-        }
-      }
-    };
-
-    const inviteUrl = `https://t.me/firebingoobot?startapp=ref_${userId}`;
-    document.getElementById("pr-inv-box").value = inviteUrl;
-    document.getElementById("pr-copy-btn").onclick = () => {
-      navigator.clipboard?.writeText(inviteUrl);
-      document.getElementById("pr-inv-msg").textContent = "Copied!";
-    };
-    document.getElementById("pr-share-btn").onclick = () => {
-      const link = `https://t.me/share/url?url=${encodeURIComponent(inviteUrl)}&text=${encodeURIComponent("Join FireBingo!")}`;
-      tg?.openTelegramLink ? tg.openTelegramLink(link) : window.open(link, "_blank");
-    };
-  </script>
-</body>
-</html>
+          stake: selected
