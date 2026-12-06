@@ -79,30 +79,32 @@
     .btn.sm { padding: 8px 12px; font-size: 13px; }
     .btn.green { background: var(--green); }
     .btn.sec { background: var(--card-2); border: 1px solid var(--border); }
-    .countdown-banner {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      padding: 10px 12px;
-      border-radius: 10px;
-      background: var(--card-2);
-      border: 1px solid var(--border);
-      margin: 10px 0;
-      flex-wrap: wrap;
-    }
-    .countdown-val {
-      font-size: 20px;
+    .bingo-btn {
+      border: none;
+      border-radius: 8px;
+      padding: 6px 12px;
       font-weight: 800;
-      color: #4ade80;
+      font-size: 12px;
+      color: #ffffff;
+      background: #16a34a;
+      cursor: pointer;
+    }
+    .bingo-btn:disabled,
+    .bingo-btn.automark-locked {
+      background: #e2e8f0;
+      color: #475569;
+      border: 1px solid #cbd5e1;
+      opacity: 0.9;
+      cursor: not-allowed;
+      pointer-events: none;
     }
     .cartel-picker-grid {
       display: grid;
       grid-template-columns: repeat(5, 1fr);
       gap: 6px;
-      max-height: 220px;
+      max-height: 240px;
       overflow-y: auto;
-      margin-top: 8px;
+      margin-top: 10px;
     }
     .c-btn {
       padding: 8px 4px;
@@ -114,25 +116,32 @@
       font-size: 12px;
       cursor: pointer;
     }
-    .c-btn.white-chosen,
-    .c-btn.white-taken {
+    .c-btn.mine {
+      background: #16a34a;
+      color: #ffffff;
+      border-color: #4ade80;
+    }
+    .c-btn.taken {
       background: #ffffff;
       color: #0d1117;
       border-color: #ffffff;
-      opacity: 0.9;
+      opacity: 0.75;
       cursor: not-allowed;
+    }
+    .chosen-box {
+      margin-top: 14px;
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--card-2);
+      border: 1px solid var(--border);
     }
     .chosen-strip {
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 10px;
-      margin-top: 12px;
-      padding: 10px;
-      border-radius: 10px;
-      background: var(--card-2);
-      border: 1px solid var(--border);
       flex-wrap: wrap;
+      margin-bottom: 8px;
     }
     .grid-5 {
       display: grid;
@@ -186,6 +195,27 @@
       font-weight: 800;
       color: #15803d;
       line-height: 1.1;
+    }
+    .white-room .cartel-header-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
+    }
+    .white-room .automark-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #0f172a;
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 4px 8px;
+      cursor: pointer;
     }
     .white-room .grid-1-75 {
       display: grid;
@@ -336,7 +366,7 @@
   <div id="home" class="panel active">
     <div class="card" id="stakes-screen">
       <strong>Select Stake</strong>
-      <div class="sub" style="margin:4px 0 10px;">Tap Play on 10 ETB to pick a cartel, or Watch to view the live room</div>
+      <div class="sub" style="margin:4px 0 10px;">Tap Play on 10 ETB to pick a cartel (1–500)</div>
       <div id="stakes-list">
         <div class="stake-row">
           <strong>10 ETB</strong>
@@ -350,27 +380,19 @@
 
     <div class="card" id="cartel-screen" style="display:none;">
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-        <strong id="cartel-stake-title">10 ETB — Choose Cartel</strong>
+        <strong id="cartel-stake-title">10 ETB — Cartels 1 to 500</strong>
         <div style="display:flex; gap:6px;">
           <button type="button" class="btn sm sec" id="cartel-watch-btn">Watch</button>
           <button type="button" class="btn sm sec" id="back-to-stakes">Stakes</button>
         </div>
       </div>
 
-      <div class="countdown-banner">
-        <div>
-          <div class="sub" id="players-joined-label" style="margin:0;">Synced Room Caller</div>
-          <div class="countdown-val" id="countdown-display">Connecting...</div>
-        </div>
-        <button type="button" class="btn sm sec" id="reset-round-btn" title="Start fresh round">New Round</button>
-      </div>
-
       <div class="cartel-picker-grid" id="cartel-picker"></div>
 
-      <div id="only-chosen-cartel" style="display:none;">
+      <div id="only-chosen-cartel" class="chosen-box" style="display:none;">
         <div class="chosen-strip">
-          <strong id="chosen-cartel-label">Cartel #1</strong>
-          <button type="button" class="btn sm green" id="go-to-room-btn">verfiy the cartels and go to the room</button>
+          <strong id="chosen-cartel-label">Your Cartel #1</strong>
+          <button type="button" class="btn sm green" id="go-to-room-btn">verfiy and go the room</button>
         </div>
         <div class="grid-5" id="chosen-only-grid"></div>
       </div>
@@ -381,16 +403,16 @@
       <div class="room-top">
         <div>
           <strong id="room-header">10 ETB Room</strong>
-          <div class="sub" style="margin:2px 0 0;">Live synced lucky numbers &amp; auto-marked cartel</div>
+          <div class="sub" style="margin:2px 0 0;">Calling lucky numbers &amp; auto-marking your cartel</div>
         </div>
         <button type="button" class="btn sm sec" id="exit-room-btn">Lobby</button>
       </div>
 
-      <div class="room-timer-bar" id="room-countdown-bar">Syncing Lucky Numbers...</div>
+      <div class="room-timer-bar" id="room-countdown-bar">Calling Lucky Numbers</div>
 
       <div style="display:flex; justify-content:center; margin-bottom:12px;">
         <div class="medium-call-box">
-          <span style="font-size:11px; color:#475569; font-weight:700;">LUCKY NUMBER</span>
+          <span style="font-size:11px; color:#475569; font-weight:700;">CALLING</span>
           <span class="medium-call-num" id="current-call-box">-</span>
         </div>
       </div>
@@ -401,7 +423,16 @@
           <div class="grid-1-75" id="board-1-75"></div>
         </div>
         <div id="room-cartel-panel">
-          <strong style="font-size:14px;" id="my-room-cartel-title">Your Cartel (Auto-Marked)</strong>
+          <div class="cartel-header-bar">
+            <strong style="font-size:14px;" id="my-room-cartel-title">Your Cartel</strong>
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+              <label class="automark-toggle" for="automark-toggle-input">
+                <input type="checkbox" id="automark-toggle-input" checked />
+                <span>Auto-Mark</span>
+              </label>
+              <button type="button" class="bingo-btn" id="bingo-claim-btn">BINGO</button>
+            </div>
+          </div>
           <div class="grid-5" id="my-room-cartel-grid"></div>
         </div>
       </div>
@@ -470,537 +501,4 @@
       <div style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap;">
         <input id="pr-inv-box" type="text" readonly style="flex:1; min-width:170px; font-size:12px;" />
         <button type="button" class="btn" id="pr-copy-btn">Copy</button>
-        <button type="button" class="btn green" id="pr-share-btn">Share</button>
-      </div>
-      <div class="status" id="pr-inv-msg"></div>
-    </div>
-  </div>
-
-  <script>
-    try {
-      const FIREBASE_DB_URL = "https://firebingo-cef9a-default-rtdb.firebaseio.com";
-      const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
-      if (tg) {
-        if (typeof tg.ready === "function") tg.ready();
-        if (typeof tg.expand === "function") tg.expand();
-      }
-
-      const u = tg && tg.initDataUnsafe && tg.initDataUnsafe.user ? tg.initDataUnsafe.user : null;
-      const firstName = (u && u.first_name) || "Player";
-      const username = u && u.username ? "@" + u.username : "No username";
-
-      let fallbackId = "dev_guest";
-      try {
-        fallbackId = localStorage.getItem("fb_device_uid") || ("dev_" + Math.random().toString(36).slice(2, 10));
-        localStorage.setItem("fb_device_uid", fallbackId);
-      } catch (e) {}
-      const userId = String((u && u.id) || fallbackId);
-
-      document.getElementById("greet").textContent = "Welcome, " + firstName + "!";
-      document.getElementById("pr-name").textContent = "Name: " + firstName;
-      document.getElementById("pr-user").textContent = "Username: " + username;
-      document.getElementById("pr-id").textContent = "ID: " + userId;
-
-      document.querySelectorAll(".tab-btn").forEach(btn => {
-        btn.addEventListener("click", () => {
-          document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
-          document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
-          btn.classList.add("active");
-          const targetPanel = document.getElementById(btn.dataset.tab);
-          if (targetPanel) targetPanel.classList.add("active");
-        });
-      });
-
-      const ACTIVE_STAKE = 10;
-      const CALL_INTERVAL_MS = 3500;
-
-      function buildCallSequence(seedVal) {
-        const arr = Array.from({ length: 75 }, (_, i) => i + 1);
-        let s = Number(seedVal) || 107961;
-        for (let i = arr.length - 1; i > 0; i--) {
-          s = (s * 1664525 + 1013904223) % 4294967296;
-          const j = s % (i + 1);
-          [arr[i], arr[j]] = [arr[j], arr[i]];
-        }
-        return arr;
-      }
-
-      let selectedStake = null;
-      let currentRoomData = null;
-      let syncTimer = null;
-      let selectedDepMethod = "telebirr";
-      let selectedWitMethod = "Telebirr";
-      let isWritingRoom = false;
-
-      function defaultRoom(stakeVal) {
-        const seed = stakeVal * 7919 + 42;
-        const seq = buildCallSequence(seed);
-        return {
-          stake: stakeVal,
-          seed: seed,
-          sequence: seq,
-          calledList: [seq[0]],
-          currentCall: seq[0],
-          lastCallAt: Date.now(),
-          picks: {},
-          verified: {}
-        };
-      }
-
-      function normalizeRoom(stakeVal, data) {
-        const base = defaultRoom(stakeVal);
-        if (!data || typeof data !== "object") return base;
-        const seed = Number(data.seed) || base.seed;
-        const sequence = Array.isArray(data.sequence) && data.sequence.length === 75
-          ? data.sequence.map(Number)
-          : buildCallSequence(seed);
-        const rawCalled = Array.isArray(data.calledList) && data.calledList.length
-          ? data.calledList.map(Number).filter(n => n >= 1 && n <= 75)
-          : [sequence[0]];
-        const calledList = rawCalled.length ? rawCalled : [sequence[0]];
-        const currentCall = Number(data.currentCall) || calledList[calledList.length - 1];
-        const lastCallAt = Number(data.lastCallAt) || Date.now();
-        return {
-          stake: stakeVal,
-          seed: seed,
-          sequence: sequence,
-          calledList: calledList,
-          currentCall: currentCall,
-          lastCallAt: lastCallAt,
-          picks: data.picks && typeof data.picks === "object" ? data.picks : {},
-          verified: data.verified && typeof data.verified === "object" ? data.verified : {}
-        };
-      }
-
-      async function fetchFirebaseRoom(stakeVal) {
-        const res = await fetch(`${FIREBASE_DB_URL}/rooms/${stakeVal}.json`, { cache: "no-store" });
-        if (!res.ok) throw new Error("Firebase read failed");
-        return await res.json();
-      }
-
-      async function saveFirebaseRoom(stakeVal, roomObj) {
-        isWritingRoom = true;
-        try {
-          await fetch(`${FIREBASE_DB_URL}/rooms/${stakeVal}.json`, {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(roomObj)
-          });
-        } finally {
-          isWritingRoom = false;
-        }
-      }
-
-      function computeNextRoomIfDue(room) {
-        const now = Date.now();
-        if (room.calledList.length >= 75) return null;
-        if (now - room.lastCallAt < CALL_INTERVAL_MS) return null;
-
-        const nextNum = room.sequence[room.calledList.length];
-        if (!nextNum || room.calledList.includes(nextNum)) {
-          const remaining = room.sequence.find(n => !room.calledList.includes(n));
-          if (!remaining) return null;
-          return Object.assign({}, room, {
-            calledList: room.calledList.concat(remaining),
-            currentCall: remaining,
-            lastCallAt: now
-          });
-        }
-
-        return Object.assign({}, room, {
-          calledList: room.calledList.concat(nextNum),
-          currentCall: nextNum,
-          lastCallAt: now
-        });
-      }
-
-      async function pollAndSyncRoom(stakeVal) {
-        if (isWritingRoom) return currentRoomData;
-        try {
-          const raw = await fetchFirebaseRoom(stakeVal);
-          let room = normalizeRoom(stakeVal, raw);
-          if (!raw || typeof raw !== "object") {
-            await saveFirebaseRoom(stakeVal, room);
-          }
-          const advanced = computeNextRoomIfDue(room);
-          if (advanced) {
-            room = advanced;
-            await saveFirebaseRoom(stakeVal, room);
-          }
-          currentRoomData = room;
-          return room;
-        } catch (err) {
-          if (!currentRoomData) {
-            currentRoomData = defaultRoom(stakeVal);
-          }
-          const advanced = computeNextRoomIfDue(currentRoomData);
-          if (advanced) currentRoomData = advanced;
-          return currentRoomData;
-        }
-      }
-
-      function getCartelGrid(cartelNum, stakeVal) {
-        const ranges = [[1,15],[16,30],[31,45],[46,60],[61,75]];
-        const grid = Array(25).fill(null);
-        let seed = cartelNum * 9973 + stakeVal * 211;
-        const rand = () => {
-          seed = (seed * 1664525 + 1013904223) % 4294967296;
-          return seed / 4294967296;
-        };
-        for (let c = 0; c < 5; c++) {
-          const [min, max] = ranges[c];
-          const pool = [];
-          for (let n = min; n <= max; n++) pool.push(n);
-          for (let i = pool.length - 1; i > 0; i--) {
-            const j = Math.floor(rand() * (i + 1));
-            [pool[i], pool[j]] = [pool[j], pool[i]];
-          }
-          for (let r = 0; r < 5; r++) {
-            const idx = r * 5 + c;
-            grid[idx] = idx === 12 ? "FREE" : pool[r];
-          }
-        }
-        return grid;
-      }
-
-      function getCartelCountForStake(stakeVal) {
-        return stakeVal === 100 ? 200 : 300;
-      }
-
-      function openRoomView(room) {
-        const activeRoom = room || currentRoomData || defaultRoom(selectedStake || ACTIVE_STAKE);
-        const myCartel = activeRoom.picks ? activeRoom.picks[userId] : null;
-        const calledList = activeRoom.calledList || [activeRoom.currentCall];
-        const calledSet = new Set(calledList);
-        const currentNumber = activeRoom.currentCall || calledList[calledList.length - 1] || "-";
-
-        document.getElementById("stakes-screen").style.display = "none";
-        document.getElementById("cartel-screen").style.display = "none";
-        document.getElementById("room-screen").style.display = "block";
-        document.getElementById("room-header").textContent = `${selectedStake || ACTIVE_STAKE} ETB Room`;
-
-        document.getElementById("room-countdown-bar").textContent =
-          `Live Call #${currentNumber} • ${calledList.length} / 75 Called`;
-        document.getElementById("current-call-box").textContent = currentNumber;
-
-        const b75 = document.getElementById("board-1-75");
-        b75.innerHTML = "";
-        for (let n = 1; n <= 75; n++) {
-          const cell = document.createElement("div");
-          cell.className = "n75" + (calledSet.has(n) ? " called" : "");
-          cell.textContent = n;
-          b75.appendChild(cell);
-        }
-
-        const cartelPanel = document.getElementById("room-cartel-panel");
-        const cGrid = document.getElementById("my-room-cartel-grid");
-        cGrid.innerHTML = "";
-        if (myCartel) {
-          cartelPanel.style.display = "block";
-          document.getElementById("my-room-cartel-title").textContent = `Your Cartel #${myCartel} (Auto-Marked)`;
-          let markedCount = 0;
-          getCartelGrid(myCartel, selectedStake || ACTIVE_STAKE).forEach(v => {
-            const isMarked = v === "FREE" || calledSet.has(v);
-            if (isMarked) markedCount++;
-            const sq = document.createElement("div");
-            sq.className = "sq" + (isMarked ? " marked" : "");
-            sq.textContent = v;
-            cGrid.appendChild(sq);
-          });
-          document.getElementById("room-status").textContent =
-            `Auto-marked spots on Cartel #${myCartel}: ${markedCount} / 25`;
-        } else {
-          cartelPanel.style.display = "none";
-          document.getElementById("room-status").textContent = "Watching live lucky numbers...";
-        }
-      }
-
-      function renderAllFromRoom(room) {
-        if (!room || selectedStake !== room.stake) return;
-        const picks = room.picks || {};
-        const myCartel = picks[userId] || null;
-        const takenByOthers = new Set();
-        Object.entries(picks).forEach(([pid, cNum]) => {
-          if (pid !== userId && cNum) takenByOthers.add(Number(cNum));
-        });
-
-        const calledCount = (room.calledList && room.calledList.length) || 1;
-        document.getElementById("players-joined-label").textContent =
-          `Verified players: ${Object.keys(room.verified || {}).length}`;
-        document.getElementById("countdown-display").textContent =
-          `Live #${room.currentCall} (${calledCount}/75)`;
-
-        const picker = document.getElementById("cartel-picker");
-        picker.innerHTML = "";
-        const maxCartels = getCartelCountForStake(selectedStake);
-        for (let i = 1; i <= maxCartels; i++) {
-          const isMine = myCartel === i;
-          const isTaken = takenByOthers.has(i);
-          const isLocked = isMine || isTaken;
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = "c-btn" + (isMine ? " white-chosen" : "") + (isTaken ? " white-taken" : "");
-          btn.textContent = isMine ? `#${i} Locked` : (isTaken ? `#${i} Taken` : `#${i}`);
-          btn.disabled = isLocked;
-          if (!isLocked) {
-            btn.addEventListener("click", () => handlePickCartel(i));
-          }
-          picker.appendChild(btn);
-        }
-
-        if (myCartel) {
-          document.getElementById("only-chosen-cartel").style.display = "block";
-          document.getElementById("chosen-cartel-label").textContent =
-            room.verified && room.verified[userId] ? `Cartel #${myCartel} (Locked & Verified)` : `Cartel #${myCartel} (Locked)`;
-          const nums = getCartelGrid(myCartel, selectedStake);
-          const gridEl = document.getElementById("chosen-only-grid");
-          gridEl.innerHTML = "";
-          nums.forEach(n => {
-            const cell = document.createElement("div");
-            cell.className = "sq";
-            cell.textContent = n;
-            gridEl.appendChild(cell);
-          });
-        } else {
-          document.getElementById("only-chosen-cartel").style.display = "none";
-        }
-
-        if (document.getElementById("room-screen").style.display !== "none") {
-          openRoomView(room);
-        }
-      }
-
-      async function handlePickCartel(cartelNum) {
-        if (currentRoomData && currentRoomData.picks && currentRoomData.picks[userId]) {
-          return;
-        }
-        const room = await pollAndSyncRoom(selectedStake);
-        if (room.picks && room.picks[userId]) {
-          renderAllFromRoom(room);
-          openRoomView(room);
-          return;
-        }
-        const takenByOther = Object.entries(room.picks || {}).some(
-          ([pid, c]) => pid !== userId && Number(c) === cartelNum
-        );
-        if (takenByOther) {
-          document.getElementById("cartel-status").textContent = `Cartel #${cartelNum} is already chosen by another player.`;
-          renderAllFromRoom(room);
-          return;
-        }
-        room.picks = room.picks || {};
-        room.picks[userId] = cartelNum;
-        await saveFirebaseRoom(selectedStake, room);
-        currentRoomData = room;
-        renderAllFromRoom(room);
-        openRoomView(room);
-      }
-
-      async function syncTick() {
-        if (!selectedStake) return;
-        const room = await pollAndSyncRoom(selectedStake);
-        renderAllFromRoom(room);
-      }
-
-      function startSyncLoop(stakeVal) {
-        stopSyncLoop();
-        selectedStake = stakeVal;
-        syncTick();
-        syncTimer = setInterval(syncTick, 1200);
-      }
-
-      function stopSyncLoop() {
-        if (syncTimer) clearInterval(syncTimer);
-        syncTimer = null;
-      }
-
-      document.querySelectorAll(".play-btn").forEach(btn => {
-        btn.addEventListener("click", () => {
-          const stakeVal = Number(btn.dataset.stake || ACTIVE_STAKE);
-          document.getElementById("stakes-screen").style.display = "none";
-          document.getElementById("room-screen").style.display = "none";
-          document.getElementById("cartel-screen").style.display = "block";
-          document.getElementById("cartel-stake-title").textContent = `${stakeVal} ETB — Choose Cartel`;
-          document.getElementById("cartel-status").textContent = "";
-          startSyncLoop(stakeVal);
-        });
-      });
-
-      document.querySelectorAll(".watch-btn").forEach(btn => {
-        btn.addEventListener("click", async () => {
-          const stakeVal = Number(btn.dataset.stake || ACTIVE_STAKE);
-          startSyncLoop(stakeVal);
-          const room = await pollAndSyncRoom(stakeVal);
-          openRoomView(room);
-        });
-      });
-
-      document.getElementById("cartel-watch-btn").addEventListener("click", async () => {
-        const stakeVal = selectedStake || ACTIVE_STAKE;
-        startSyncLoop(stakeVal);
-        const room = await pollAndSyncRoom(stakeVal);
-        openRoomView(room);
-      });
-
-      document.getElementById("back-to-stakes").addEventListener("click", () => {
-        stopSyncLoop();
-        selectedStake = null;
-        document.getElementById("cartel-screen").style.display = "none";
-        document.getElementById("room-screen").style.display = "none";
-        document.getElementById("stakes-screen").style.display = "block";
-      });
-
-      document.getElementById("reset-round-btn").addEventListener("click", async () => {
-        if (!selectedStake) return;
-        const seed = Math.floor(Math.random() * 900000) + 100000;
-        const seq = buildCallSequence(seed);
-        const fresh = {
-          stake: selectedStake,
-          seed: seed,
-          sequence: seq,
-          calledList: [seq[0]],
-          currentCall: seq[0],
-          lastCallAt: Date.now(),
-          picks: {},
-          verified: {}
-        };
-        await saveFirebaseRoom(selectedStake, fresh);
-        currentRoomData = fresh;
-        document.getElementById("cartel-status").textContent = "Started a fresh shared round.";
-        renderAllFromRoom(fresh);
-      });
-
-      document.getElementById("exit-room-btn").addEventListener("click", () => {
-        document.getElementById("room-screen").style.display = "none";
-        document.getElementById("cartel-screen").style.display = "block";
-      });
-
-      document.getElementById("go-to-room-btn").addEventListener("click", async () => {
-        const room = await pollAndSyncRoom(selectedStake);
-        const myCartel = room.picks && room.picks[userId];
-        if (!myCartel) {
-          document.getElementById("cartel-status").textContent = "Choose a cartel first.";
-          return;
-        }
-        room.verified = room.verified || {};
-        room.verified[userId] = true;
-        await saveFirebaseRoom(selectedStake, room);
-        currentRoomData = room;
-        renderAllFromRoom(room);
-        openRoomView(room);
-      });
-
-      document.getElementById("open-dep").addEventListener("click", () => {
-        document.getElementById("dep-area").style.display = "block";
-        document.getElementById("wit-area").style.display = "none";
-      });
-
-      document.getElementById("open-wit").addEventListener("click", () => {
-        document.getElementById("wit-area").style.display = "block";
-        document.getElementById("dep-area").style.display = "none";
-      });
-
-      document.querySelectorAll(".dep-pick").forEach(btn => {
-        btn.addEventListener("click", () => {
-          selectedDepMethod = btn.dataset.m;
-          document.getElementById("dep-acct-card").style.display = "block";
-          if (selectedDepMethod === "telebirr") {
-            document.getElementById("dep-acc-num").textContent = "0953431916";
-            document.getElementById("dep-acc-name").textContent = "Telebirr — Serkalem Araya (Min 50 ETB)";
-          } else {
-            document.getElementById("dep-acc-num").textContent = "1000127511447";
-            document.getElementById("dep-acc-name").textContent = "CBE Bank — Serkalem Araya (Min 50 ETB)";
-          }
-        });
-      });
-
-      document.getElementById("copy-acc-btn").addEventListener("click", () => {
-        const acc = document.getElementById("dep-acc-num").textContent;
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(acc).catch(() => {});
-        }
-        document.getElementById("dep-msg").textContent = "Copied account number!";
-      });
-
-      document.getElementById("send-dep-btn").addEventListener("click", () => {
-        const sms = document.getElementById("dep-sms").value.trim();
-        if (!sms) {
-          document.getElementById("dep-msg").innerHTML = '<span class="err">Please paste payment confirmation text first.</span>';
-          return;
-        }
-        if (tg && typeof tg.sendData === "function") {
-          try {
-            tg.sendData(JSON.stringify({
-              type: "deposit_sms",
-              method: selectedDepMethod,
-              sms: sms
-            }));
-          } catch (e) {}
-        }
-        document.getElementById("dep-msg").textContent = "Deposit info sent!";
-        document.getElementById("dep-sms").value = "";
-      });
-
-      document.querySelectorAll(".wit-pick").forEach(btn => {
-        btn.addEventListener("click", () => {
-          selectedWitMethod = btn.dataset.m;
-          document.getElementById("wit-form").style.display = "block";
-        });
-      });
-
-      document.getElementById("send-wit-btn").addEventListener("click", () => {
-        const amt = document.getElementById("wit-amt").value.trim();
-        const dest = document.getElementById("wit-dest").value.trim();
-        if (!amt || !dest) {
-          document.getElementById("wit-msg").innerHTML = '<span class="err">Enter both amount and account/phone.</span>';
-          return;
-        }
-        if (tg && typeof tg.sendData === "function") {
-          try {
-            tg.sendData(JSON.stringify({
-              type: "withdraw_request",
-              method: selectedWitMethod,
-              amount: amt,
-              details: dest
-            }));
-          } catch (e) {}
-        }
-        document.getElementById("wit-msg").textContent = "Withdraw request sent!";
-      });
-
-      const inviteUrl = `https://t.me/firebingoobot?start=ref_${userId}`;
-      document.getElementById("pr-inv-box").value = inviteUrl;
-
-      document.getElementById("pr-copy-btn").addEventListener("click", () => {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(inviteUrl).catch(() => {});
-        }
-        document.getElementById("pr-inv-msg").textContent = "Invite link copied!";
-      });
-
-      document.getElementById("pr-share-btn").addEventListener("click", () => {
-        const shareText = `Join FireBingo and play: ${inviteUrl}`;
-        if (tg && typeof tg.openTelegramLink === "function") {
-          tg.openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(inviteUrl)}&text=${encodeURIComponent("Join FireBingo and play!")}`);
-        } else if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(shareText).catch(() => {});
-          document.getElementById("pr-inv-msg").textContent = "Invite link copied to share!";
-        }
-      });
-
-      document.getElementById("pr-phone-btn").addEventListener("click", () => {
-        if (tg && typeof tg.requestContact === "function") {
-          tg.requestContact();
-        } else {
-          document.getElementById("pr-phone-msg").textContent = "Share your phone number in the bot chat.";
-        }
-      });
-    } catch (err) {
-      document.body.insertAdjacentHTML(
-        "beforeend",
-        '<div style="color:#fca5a5;padding:12px;font-size:12px;">App script error: ' + (err && err.message ? err.message : err) + "</div>"
-      );
-    }
-  </script>
-</body>
-</html>
+        <button type="button" class="btn green
