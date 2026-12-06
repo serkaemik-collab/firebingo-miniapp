@@ -418,12 +418,22 @@
       return arr;
     })();
 
+    // Round state per stake so cartels taken in a round stay locked for that round
+    const roundStateByStake = {};
+    function getRoundState(stakeVal) {
+      if (!roundStateByStake[stakeVal]) {
+        roundStateByStake[stakeVal] = {
+          selectedCartel: null,
+          takenCartels: new Set(),
+          otherPlayers: 0,
+          secondsLeft: 50,
+          timerId: null
+        };
+      }
+      return roundStateByStake[stakeVal];
+    }
+
     let selectedStake = null;
-    let selectedCartel = null;
-    let takenInRound = new Set(); // All cartels taken in this round (no two players can share one)
-    let otherCartelPlayers = 0;
-    let secondsLeft = 50;
-    let countdownInterval = null;
     let callIndex = -1;
     let calledSet = new Set();
 
@@ -455,78 +465,82 @@
       return stakeVal === 100 ? 200 : 300;
     }
 
-    function totalPlayersWithCartel() {
-      return (selectedCartel !== null ? 1 : 0) + otherCartelPlayers;
+    function getPlayersWithCartel(st) {
+      return (st.selectedCartel !== null ? 1 : 0) + st.otherPlayers;
     }
 
-    function clearCountdownInterval() {
-      if (countdownInterval !== null) {
-        clearInterval(countdownInterval);
-        countdownInterval = null;
+    function stopStakeTimer(st) {
+      if (st.timerId !== null) {
+        clearInterval(st.timerId);
+        st.timerId = null;
       }
     }
 
-    function updateCountdownText() {
-      const count = totalPlayersWithCartel();
+    function renderCountdownBox(st) {
+      const count = getPlayersWithCartel(st);
       document.getElementById("players-joined-label").textContent = `Players with cartel: ${count} / 2 needed`;
       const disp = document.getElementById("countdown-display");
       if (count >= 2) {
-        disp.textContent = `${secondsLeft}s`;
+        disp.textContent = `${st.secondsLeft}s`;
       } else {
         disp.textContent = "Waiting (50s)";
       }
     }
 
-    function ensureCountdownRunning() {
-      const count = totalPlayersWithCartel();
-      updateCountdownText();
+    function syncCountdownForStake(st) {
+      const count = getPlayersWithCartel(st);
       if (count < 2) {
-        clearCountdownInterval();
-        secondsLeft = 50;
-        updateCountdownText();
+        stopStakeTimer(st);
+        st.secondsLeft = 50;
+        renderCountdownBox(st);
         return;
       }
-      if (countdownInterval !== null) return;
-      countdownInterval = setInterval(() => {
-        secondsLeft -= 1;
-        updateCountdownText();
-        if (secondsLeft <= 0) {
-          clearCountdownInterval();
-          if (selectedCartel !== null) {
+      renderCountdownBox(st);
+      if (st.timerId !== null) return;
+      st.timerId = setInterval(() => {
+        st.secondsLeft -= 1;
+        renderCountdownBox(st);
+        if (st.secondsLeft <= 0) {
+          stopStakeTimer(st);
+          if (selectedStake === st._stakeVal && st.selectedCartel !== null) {
             enterRoomScreen();
           } else {
-            document.getElementById("cartel-status").textContent = "Countdown finished! Pick a cartel to enter the room.";
+            document.getElementById("cartel-status").textContent = "Countdown finished! Pick an available cartel to enter the room.";
           }
         }
       }, 1000);
     }
 
     function renderCartelButtons() {
+      const st = getRoundState(selectedStake);
+      st._stakeVal = selectedStake;
       const picker = document.getElementById("cartel-picker");
       picker.innerHTML = "";
       const maxCartels = getCartelCountForStake(selectedStake);
+
       for (let i = 1; i <= maxCartels; i++) {
-        const isMyPick = selectedCartel === i;
-        const isTakenByOther = takenInRound.has(i) && !isMyPick;
+        const isMyPick = st.selectedCartel === i;
+        const isTakenByOther = st.takenCartels.has(i) && !isMyPick;
         const cBtn = document.createElement("button");
         cBtn.className = "c-btn" + (isMyPick ? " white-picked" : "") + (isTakenByOther ? " taken" : "");
         cBtn.textContent = isTakenByOther ? `#${i} Taken` : `#${i}`;
         cBtn.disabled = isTakenByOther;
         cBtn.onclick = () => {
-          if (isTakenByOther) return;
+          if (st.takenCartels.has(i) && st.selectedCartel !== i) {
+            document.getElementById("cartel-status").textContent = `Cartel #${i} is already taken in this round.`;
+            return;
+          }
           if (isMyPick) {
-            // Unchoose
-            takenInRound.delete(i);
-            selectedCartel = null;
+            st.takenCartels.delete(i);
+            st.selectedCartel = null;
             document.getElementById("only-chosen-cartel").style.display = "none";
             document.getElementById("cartel-status").textContent = `Unchosen Cartel #${i}.`;
           } else {
-            // Release previous pick if switching cartels, then lock this one
-            if (selectedCartel !== null) {
-              takenInRound.delete(selectedCartel);
+            if (st.selectedCartel !== null) {
+              st.takenCartels.delete(st.selectedCartel);
             }
-            selectedCartel = i;
-            takenInRound.add(i);
+            st.selectedCartel = i;
+            st.takenCartels.add(i);
             document.getElementById("only-chosen-cartel").style.display = "block";
             document.getElementById("chosen-cartel-label").textContent = `Cartel #${i}`;
             const nums = getCartelGrid(i, selectedStake);
@@ -538,10 +552,10 @@
               cell.textContent = n;
               gridEl.appendChild(cell);
             });
-            document.getElementById("cartel-status").textContent = `Cartel #${i} selected (marked white & locked for this round).`;
+            document.getElementById("cartel-status").textContent = `Cartel #${i} marked white & locked for this round.`;
           }
           renderCartelButtons();
-          ensureCountdownRunning();
+          syncCountdownForStake(st);
         };
         picker.appendChild(cBtn);
       }
@@ -560,43 +574,63 @@
       const btn = e.target.closest(".play-btn");
       if (!btn) return;
       selectedStake = Number(btn.dataset.stake);
-      selectedCartel = null;
-      takenInRound = new Set();
-      otherCartelPlayers = 0;
-      secondsLeft = 50;
-      clearCountdownInterval();
+      const st = getRoundState(selectedStake);
+      st._stakeVal = selectedStake;
 
       document.getElementById("stakes-screen").style.display = "none";
       document.getElementById("room-screen").style.display = "none";
       document.getElementById("cartel-screen").style.display = "block";
       document.getElementById("cartel-stake-title").textContent = `${selectedStake} ETB — Choose Cartel`;
-      document.getElementById("only-chosen-cartel").style.display = "none";
       document.getElementById("cartel-status").textContent = "";
-      updateCountdownText();
+
+      if (st.selectedCartel !== null) {
+        document.getElementById("only-chosen-cartel").style.display = "block";
+        document.getElementById("chosen-cartel-label").textContent = `Cartel #${st.selectedCartel}`;
+        const nums = getCartelGrid(st.selectedCartel, selectedStake);
+        const gridEl = document.getElementById("chosen-only-grid");
+        gridEl.innerHTML = "";
+        nums.forEach(n => {
+          const cell = document.createElement("div");
+          cell.className = "sq";
+          cell.textContent = n;
+          gridEl.appendChild(cell);
+        });
+      } else {
+        document.getElementById("only-chosen-cartel").style.display = "none";
+      }
+
       renderCartelButtons();
+      syncCountdownForStake(st);
     };
 
     document.getElementById("add-other-player-btn").onclick = () => {
-      otherCartelPlayers += 1;
+      const st = getRoundState(selectedStake);
       const maxCartels = getCartelCountForStake(selectedStake);
-      for (let attempt = 0; attempt < 500; attempt++) {
+      let pickedAny = false;
+      for (let attempt = 0; attempt < 600; attempt++) {
         const candidate = Math.floor(Math.random() * maxCartels) + 1;
-        if (!takenInRound.has(candidate)) {
-          takenInRound.add(candidate);
+        if (!st.takenCartels.has(candidate)) {
+          st.takenCartels.add(candidate);
+          st.otherPlayers += 1;
+          pickedAny = true;
+          document.getElementById("cartel-status").textContent = `Another player took Cartel #${candidate} (${getPlayersWithCartel(st)} players in round).`;
           break;
         }
       }
+      if (!pickedAny) {
+        document.getElementById("cartel-status").textContent = "All cartels in this round are already taken.";
+      }
       renderCartelButtons();
-      ensureCountdownRunning();
+      syncCountdownForStake(st);
     };
 
     document.getElementById("back-to-stakes").onclick = () => {
-      clearCountdownInterval();
       document.getElementById("cartel-screen").style.display = "none";
       document.getElementById("stakes-screen").style.display = "block";
     };
 
     function renderRoomBoards() {
+      const st = getRoundState(selectedStake);
       const b75 = document.getElementById("board-1-75");
       b75.innerHTML = "";
       for (let n = 1; n <= 75; n++) {
@@ -608,7 +642,7 @@
 
       const cGrid = document.getElementById("my-room-cartel-grid");
       cGrid.innerHTML = "";
-      const nums = getCartelGrid(selectedCartel, selectedStake);
+      const nums = getCartelGrid(st.selectedCartel, selectedStake);
       nums.forEach(v => {
         const isMarked = v === "FREE" || calledSet.has(v);
         const sq = document.createElement("div");
@@ -619,22 +653,22 @@
     }
 
     function enterRoomScreen() {
-      if (!selectedCartel) return;
-      clearCountdownInterval();
+      const st = getRoundState(selectedStake);
+      if (!st.selectedCartel) return;
+      stopStakeTimer(st);
       callIndex = -1;
       calledSet = new Set();
 
       document.getElementById("cartel-screen").style.display = "none";
       document.getElementById("room-screen").style.display = "block";
       document.getElementById("room-header").textContent = `${selectedStake} ETB Room`;
-      document.getElementById("my-room-cartel-title").textContent = `Your Cartel #${selectedCartel}`;
+      document.getElementById("my-room-cartel-title").textContent = `Your Cartel #${st.selectedCartel}`;
       document.getElementById("current-call-box").textContent = "-";
       document.getElementById("room-status").textContent = "";
       renderRoomBoards();
     }
 
     document.getElementById("go-to-room-btn").onclick = () => {
-      if (!selectedCartel) return;
       enterRoomScreen();
     };
 
@@ -648,7 +682,6 @@
     };
 
     document.getElementById("exit-room-btn").onclick = () => {
-      clearCountdownInterval();
       document.getElementById("room-screen").style.display = "none";
       document.getElementById("stakes-screen").style.display = "block";
     };
@@ -709,83 +742,4 @@
       }
       msgEl.className = "status";
       msgEl.textContent = "Deposit request sent for review.";
-      if (tg && typeof tg.sendData === "function") {
-        tg.sendData(JSON.stringify({
-          type: "deposit_request",
-          method: depMethod,
-          account: DEP_INFO[depMethod].number,
-          proof: sms,
-          user_id: userId
-        }));
-      }
-    };
-
-    document.querySelectorAll(".wit-pick").forEach(btn => {
-      btn.onclick = () => {
-        document.querySelectorAll(".wit-pick").forEach(b => b.classList.remove("white-picked"));
-        btn.classList.add("white-picked");
-        witMethod = btn.dataset.m;
-        document.getElementById("wit-form").style.display = "block";
-        document.getElementById("wit-msg").textContent = "";
-      };
-    });
-
-    document.getElementById("send-wit-btn").onclick = () => {
-      const amt = Number(document.getElementById("wit-amt").value);
-      const dest = document.getElementById("wit-dest").value.trim();
-      const msgEl = document.getElementById("wit-msg");
-      if (!witMethod || !amt || amt <= 0 || !dest) {
-        msgEl.className = "status err";
-        msgEl.textContent = "Select method, amount, and account.";
-        return;
-      }
-      msgEl.className = "status";
-      msgEl.textContent = "Withdraw request sent.";
-      if (tg && typeof tg.sendData === "function") {
-        tg.sendData(JSON.stringify({
-          type: "withdraw_request",
-          method: witMethod,
-          amount: amt,
-          destination: dest,
-          user_id: userId
-        }));
-      }
-    };
-
-    // Profile: Phone + Invite Copy/Share
-    const phoneKey = "firebingo_phone_" + userId;
-    const savedPhone = localStorage.getItem(phoneKey);
-    if (savedPhone) document.getElementById("pr-phone").textContent = "Phone: " + savedPhone;
-
-    document.getElementById("pr-phone-btn").onclick = () => {
-      if (tg?.requestContact) {
-        tg.requestContact((ok, data) => {
-          const ph = data?.responseUnsafe?.contact?.phone_number || (ok ? "Shared" : "");
-          if (ph) {
-            localStorage.setItem(phoneKey, ph);
-            document.getElementById("pr-phone").textContent = "Phone: " + ph;
-            document.getElementById("pr-phone-msg").textContent = "Phone saved.";
-          }
-        });
-      } else {
-        const ph = prompt("Enter phone number:");
-        if (ph) {
-          localStorage.setItem(phoneKey, ph);
-          document.getElementById("pr-phone").textContent = "Phone: " + ph;
-        }
-      }
-    };
-
-    const inviteUrl = `https://t.me/firebingoobot?startapp=ref_${userId}`;
-    document.getElementById("pr-inv-box").value = inviteUrl;
-    document.getElementById("pr-copy-btn").onclick = () => {
-      navigator.clipboard?.writeText(inviteUrl);
-      document.getElementById("pr-inv-msg").textContent = "Copied!";
-    };
-    document.getElementById("pr-share-btn").onclick = () => {
-      const link = `https://t.me/share/url?url=${encodeURIComponent(inviteUrl)}&text=${encodeURIComponent("Join FireBingo!")}`;
-      tg?.openTelegramLink ? tg.openTelegramLink(link) : window.open(link, "_blank");
-    };
-  </script>
-</body>
-</html>
+      if (tg && typeof tg.send
