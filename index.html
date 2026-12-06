@@ -96,6 +96,23 @@
       border: 1px solid #cbd5e1;
       cursor: not-allowed;
     }
+    .above-cartels-countdown {
+      margin: 8px 0 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #132a1e;
+      border: 2px solid #22c55e;
+      color: #86efac;
+      font-weight: 800;
+      font-size: 15px;
+      text-align: center;
+    }
+    .above-cartels-countdown.waiting {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      color: #fde68a;
+      font-size: 13px;
+    }
     .cartel-picker-grid {
       display: grid;
       grid-template-columns: repeat(5, 1fr);
@@ -306,11 +323,11 @@
   <div id="home" class="panel active">
     <div class="card" id="stakes-screen">
       <strong>Select Stake</strong>
-      <div class="sub" style="margin:4px 0 10px;">10 ETB • Needs at least 2 players to start</div>
+      <div class="sub" style="margin:4px 0 10px;">10 ETB • Needs 2+ players with different cartels to start 50s countdown</div>
       <div class="stake-row">
         <div>
           <strong>10 ETB</strong>
-          <div class="sub" id="stake-10-state" style="margin:2px 0 0; font-size:12px;">Waiting for 2 players</div>
+          <div class="sub" id="stake-10-state" style="margin:2px 0 0; font-size:12px;">Waiting for 2 players with different cartels</div>
         </div>
         <div class="stake-actions">
           <button type="button" class="btn sm sec" id="watch-10-btn" style="display:none;" data-fb-action="watch" data-fb-arg="10">Watch</button>
@@ -327,7 +344,13 @@
           <button type="button" class="btn sm sec" data-fb-action="screen" data-fb-arg="stakes">Stakes</button>
         </div>
       </div>
-      <div class="sub" id="cartel-players-info" style="margin:6px 0 4px;">Players ready: 0 / 2 minimum • Possible Win: 0 ETB • Profit: 0 ETB</div>
+      <div class="sub" id="cartel-players-info" style="margin:6px 0 4px;">Players with cartels: 0 / 2 minimum • Win: 0 ETB • Profit (75%): 0 ETB</div>
+
+      <!-- 50 to 1 countdown right above the cartels -->
+      <div class="above-cartels-countdown waiting" id="above-cartels-countdown">
+        Waiting for 2+ players to pick different cartels...
+      </div>
+
       <div class="cartel-picker-grid" id="cartel-picker"></div>
       <div id="only-chosen-cartel" class="chosen-box" style="display:none;">
         <div class="chosen-strip">
@@ -344,7 +367,7 @@
       <div class="room-top">
         <div>
           <strong id="room-header">10 ETB Room</strong>
-          <div class="sub" id="room-sub-info" style="margin:2px 0 0;">Minimum 2 players required to start calling</div>
+          <div class="sub" id="room-sub-info" style="margin:2px 0 0;">Needs 2+ players with different cartels</div>
         </div>
         <button type="button" class="btn sm sec" data-fb-action="exit-room">Lobby</button>
       </div>
@@ -361,7 +384,7 @@
       </div>
 
       <div class="winner-banner" id="winner-announce-banner" style="display:none;"></div>
-      <div class="room-timer-bar" id="room-countdown-bar">Waiting for 2 players to start...</div>
+      <div class="room-timer-bar" id="room-countdown-bar">Waiting for 2+ players with different cartels...</div>
 
       <div class="medium-call-box">
         <span style="font-size:11px; color:#475569; font-weight:700;">CALLING</span>
@@ -457,7 +480,7 @@
     const ACTIVE_STAKE = 10;
     const TOTAL_CARTELS = 500;
     const MIN_PLAYERS = 2;
-    const COUNTDOWN_SECONDS = 5;
+    const COUNTDOWN_SECONDS = 50;
     const PROFIT_RATE = 0.75;
 
     let tg = null;
@@ -546,28 +569,26 @@
       document.getElementById("room-screen").style.display = screenName === "room" ? "block" : "none";
     }
 
-    function getActivePlayerIds() {
-      const ids = new Set();
+    function getPlayersWithDistinctCartels() {
+      const entries = [];
+      const distinctCartels = new Set();
       Object.entries(picksMap || {}).forEach(([pid, cNum]) => {
-        if (cNum) ids.add(String(pid));
+        const num = Number(cNum);
+        if (pid && num > 0) {
+          entries.push({ pid: String(pid), cartel: num });
+          distinctCartels.add(num);
+        }
       });
-      Object.entries(verifiedMap || {}).forEach(([pid, v]) => {
-        if (v) ids.add(String(pid));
-      });
-      return Array.from(ids);
-    }
-
-    function getActiveCartelCount() {
-      let total = 0;
-      Object.values(picksMap || {}).forEach(val => {
-        if (Array.isArray(val)) total += val.length;
-        else if (val) total += 1;
-      });
-      return Math.max(total, getActivePlayerIds().length);
+      return {
+        playersCount: entries.length,
+        distinctCartelsCount: distinctCartels.size,
+        hasEnoughDifferentCartels: entries.length >= MIN_PLAYERS && distinctCartels.size >= MIN_PLAYERS
+      };
     }
 
     function getEconomyStats() {
-      const cartelsCount = getActiveCartelCount();
+      const info = getPlayersWithDistinctCartels();
+      const cartelsCount = info.playersCount;
       const totalPot = cartelsCount * selectedStake;
       const houseProfit = Math.round(totalPot * PROFIT_RATE);
       const possibleWin = Math.max(0, totalPot - houseProfit);
@@ -592,12 +613,12 @@
       }
     }
 
-    function syncCountdownOnly() {
-      const count = getActivePlayerIds().length;
+    function syncCartelCountdown() {
+      const info = getPlayersWithDistinctCartels();
       const econ = getEconomyStats();
       const now = Date.now();
 
-      if (count >= MIN_PLAYERS) {
+      if (info.hasEnoughDifferentCartels) {
         if (!countdownEndsAt && !countdownFinished) {
           countdownEndsAt = now + COUNTDOWN_SECONDS * 1000;
           pushCountdownToFirebase();
@@ -612,17 +633,32 @@
         countdownFinished = false;
       }
 
-      const oneMoreBanner = document.getElementById("one-player-banner");
+      const aboveBox = document.getElementById("above-cartels-countdown");
       const stakeStateEl = document.getElementById("stake-10-state");
       const cartelPlayersEl = document.getElementById("cartel-players-info");
+      const oneMoreBanner = document.getElementById("one-player-banner");
       const econText = "Win: " + econ.possibleWin + " ETB • Profit (75%): " + econ.houseProfit + " ETB";
 
+      if (aboveBox) {
+        if (countdownEndsAt) {
+          const secLeft = Math.max(1, Math.min(COUNTDOWN_SECONDS, Math.ceil((countdownEndsAt - now) / 1000)));
+          aboveBox.className = "above-cartels-countdown";
+          aboveBox.textContent = "Countdown: " + secLeft + "s (" + info.playersCount + " players joined)";
+        } else if (countdownFinished && info.hasEnoughDifferentCartels) {
+          aboveBox.className = "above-cartels-countdown";
+          aboveBox.textContent = "Countdown finished! (" + info.playersCount + " players ready)";
+        } else if (info.playersCount === 1) {
+          aboveBox.className = "above-cartels-countdown waiting";
+          aboveBox.textContent = "1 player picked a cartel — waiting for 1+ more player with a different cartel";
+        } else {
+          aboveBox.className = "above-cartels-countdown waiting";
+          aboveBox.textContent = "Waiting for 2+ players to pick different cartels (" + info.playersCount + "/" + MIN_PLAYERS + ")";
+        }
+      }
+
       if (oneMoreBanner) {
-        if (count === 1 && !countdownEndsAt && !countdownFinished) {
+        if (info.playersCount === 1 && !countdownEndsAt && !countdownFinished) {
           oneMoreBanner.textContent = "1 more player to start the round";
-          oneMoreBanner.style.display = "block";
-        } else if (count === 0 && !countdownEndsAt && !countdownFinished) {
-          oneMoreBanner.textContent = "2 more players to start the round";
           oneMoreBanner.style.display = "block";
         } else {
           oneMoreBanner.style.display = "none";
@@ -631,27 +667,18 @@
 
       if (stakeStateEl) {
         if (countdownEndsAt) {
-          const secLeft = Math.max(1, Math.ceil((countdownEndsAt - now) / 1000));
-          stakeStateEl.textContent = "Countdown: " + secLeft + "s (" + count + " players) • " + econText;
-        } else if (countdownFinished && count >= MIN_PLAYERS) {
-          stakeStateEl.textContent = "Countdown complete (" + count + " players) • " + econText;
+          const secLeft = Math.max(1, Math.min(COUNTDOWN_SECONDS, Math.ceil((countdownEndsAt - now) / 1000)));
+          stakeStateEl.textContent = "Countdown: " + secLeft + "s (" + info.playersCount + " players) • " + econText;
+        } else if (countdownFinished && info.hasEnoughDifferentCartels) {
+          stakeStateEl.textContent = "Countdown finished (" + info.playersCount + " players) • " + econText;
         } else {
-          stakeStateEl.textContent = count === 1
-            ? "1 more player to start the round • " + econText
-            : "Waiting for 2 players (" + count + "/" + MIN_PLAYERS + ") • " + econText;
+          stakeStateEl.textContent = "Players: " + info.playersCount + "/" + MIN_PLAYERS + " (different cartels) • " + econText;
         }
       }
 
       if (cartelPlayersEl) {
-        const base = "Players: " + count + " (" + econ.cartelsCount + " cartels) • " + econText;
-        if (countdownEndsAt) {
-          const secLeft = Math.max(1, Math.ceil((countdownEndsAt - now) / 1000));
-          cartelPlayersEl.textContent = "Countdown: " + secLeft + "s • " + base;
-        } else if (countdownFinished && count >= MIN_PLAYERS) {
-          cartelPlayersEl.textContent = "Countdown complete • " + base;
-        } else {
-          cartelPlayersEl.textContent = (count === 1 ? "1 more player to start the round • " : "Waiting for 2 players • ") + base;
-        }
+        cartelPlayersEl.textContent =
+          "Players with cartels: " + info.playersCount + " (" + info.distinctCartelsCount + " different cartels) • " + econText;
       }
     }
 
@@ -667,13 +694,22 @@
       if (!picker) return;
       picker.innerHTML = "";
 
+      const takenByOthers = new Set();
+      Object.entries(picksMap || {}).forEach(([pid, cNum]) => {
+        if (String(pid) !== String(userId) && Number(cNum) > 0) {
+          takenByOthers.add(Number(cNum));
+        }
+      });
+
       const frag = document.createDocumentFragment();
       for (let i = 1; i <= TOTAL_CARTELS; i++) {
         const isMine = Number(myPickedCartel) === i;
+        const isTaken = !isMine && takenByOthers.has(i);
         const btn = document.createElement("button");
         btn.type = "button";
-        btn.className = "c-btn" + (isMine ? " mine" : "");
-        btn.textContent = "#" + i;
+        btn.className = "c-btn" + (isMine ? " mine" : "") + (isTaken ? " taken" : "");
+        btn.textContent = isMine ? "#" + i : (isTaken ? "#" + i + " Taken" : "#" + i);
+        btn.disabled = isTaken;
         btn.dataset.fbAction = "pick-cartel";
         btn.dataset.fbArg = String(i);
         frag.appendChild(btn);
@@ -698,8 +734,8 @@
     }
 
     function renderWhiteRoom() {
-      syncCountdownOnly();
-      const count = getActivePlayerIds().length;
+      syncCartelCountdown();
+      const info = getPlayersWithDistinctCartels();
       const econ = getEconomyStats();
       const now = Date.now();
 
@@ -712,17 +748,15 @@
       const subInfo = document.getElementById("room-sub-info");
 
       if (countdownEndsAt) {
-        const secLeft = Math.max(1, Math.ceil((countdownEndsAt - now) / 1000));
-        subInfo.textContent = count + " players in round (" + econ.cartelsCount + " cartels) • Countdown active";
-        timerBar.textContent = "Starting in " + secLeft + "s...";
-      } else if (countdownFinished && count >= MIN_PLAYERS) {
-        subInfo.textContent = count + " players in round (" + econ.cartelsCount + " cartels) • Countdown finished";
+        const secLeft = Math.max(1, Math.min(COUNTDOWN_SECONDS, Math.ceil((countdownEndsAt - now) / 1000)));
+        subInfo.textContent = info.playersCount + " players joined • Countdown active";
+        timerBar.textContent = "Countdown: " + secLeft + "s...";
+      } else if (countdownFinished && info.hasEnoughDifferentCartels) {
+        subInfo.textContent = info.playersCount + " players joined • Countdown finished";
         timerBar.textContent = "Countdown finished (0s)";
       } else {
-        subInfo.textContent = count === 1
-          ? "1 more player to start the round (" + count + "/" + MIN_PLAYERS + ")"
-          : "Waiting for 2 players (" + count + "/" + MIN_PLAYERS + ")";
-        timerBar.textContent = count === 1 ? "1 more player to start the round" : "Waiting for 2 players to start...";
+        subInfo.textContent = "Players: " + info.playersCount + "/" + MIN_PLAYERS + " (different cartels)";
+        timerBar.textContent = "Waiting for 2+ players with different cartels...";
       }
 
       const b75 = document.getElementById("board-1-75");
@@ -747,11 +781,11 @@
           cGrid.appendChild(sq);
         });
         updateBingoButtonState();
-        document.getElementById("room-status").textContent = "Cartel #" + myPickedCartel + " • Players: " + count;
+        document.getElementById("room-status").textContent = "Cartel #" + myPickedCartel + " • Players: " + info.playersCount;
       } else {
         cartelPanel.style.display = "none";
         updateBingoButtonState();
-        document.getElementById("room-status").textContent = "Players: " + count;
+        document.getElementById("room-status").textContent = "Players: " + info.playersCount;
       }
     }
 
@@ -776,11 +810,11 @@
             body: JSON.stringify(true)
           });
         }
-        syncCountdownOnly();
+        syncCartelCountdown();
       } catch (e) {}
     }
 
-    async function pullCountdownStateFromFirebase() {
+    async function pullRoomFromFirebase() {
       try {
         const res = await fetch(FIREBASE_DB_URL + "/rooms/" + selectedStake + ".json", { cache: "no-store" });
         if (!res.ok) return;
@@ -788,7 +822,7 @@
         if (!data || typeof data !== "object") {
           picksMap = {};
           verifiedMap = {};
-          syncCountdownOnly();
+          syncCartelCountdown();
           return;
         }
         playersMeta = (data.players && typeof data.players === "object") ? data.players : {};
@@ -800,7 +834,10 @@
           countdownFinished = Boolean(data.live.countdownFinished);
         }
 
-        syncCountdownOnly();
+        syncCartelCountdown();
+        if (document.getElementById("cartel-screen").style.display !== "none") {
+          renderCartels1To500();
+        }
         if (document.getElementById("room-screen").style.display !== "none") {
           renderWhiteRoom();
         }
@@ -814,29 +851,39 @@
       } else if (action === "play") {
         selectedStake = Number(arg || ACTIVE_STAKE);
         document.getElementById("cartel-stake-title").textContent = selectedStake + " ETB — Cartels 1 to 500";
-        document.getElementById("cartel-status").textContent = "Select a cartel number below.";
+        document.getElementById("cartel-status").textContent = "Pick a cartel above.";
         showScreen("cartel");
         renderCartels1To500();
-        pullCountdownStateFromFirebase();
+        syncCartelCountdown();
+        pullRoomFromFirebase();
       } else if (action === "watch") {
         selectedStake = Number(arg || ACTIVE_STAKE);
         showScreen("room");
         renderWhiteRoom();
-        pullCountdownStateFromFirebase();
+        pullRoomFromFirebase();
       } else if (action === "screen") {
         showScreen(arg);
       } else if (action === "pick-cartel") {
         const cNum = Number(arg);
+        const takenByOther = Object.entries(picksMap || {}).some(
+          ([pid, pCartel]) => String(pid) !== String(userId) && Number(pCartel) === cNum
+        );
+        if (takenByOther) {
+          document.getElementById("cartel-status").textContent = "Cartel #" + cNum + " is already taken by another player.";
+          renderCartels1To500();
+          return;
+        }
         myPickedCartel = cNum;
         picksMap[userId] = cNum;
         playersMeta[userId] = { username: username, updatedAt: Date.now() };
         document.getElementById("cartel-status").textContent =
-          'Cartel #' + cNum + ' chosen! Tap "verfiy and go the room" to enter the room.';
+          'Cartel #' + cNum + ' selected! Tap "verfiy and go the room" when ready.';
         renderCartels1To500();
+        syncCartelCountdown();
         pushPlayerToFirebase();
       } else if (action === "verify-room") {
         if (!myPickedCartel) {
-          document.getElementById("cartel-status").textContent = "Click a cartel number first.";
+          document.getElementById("cartel-status").textContent = "Pick a cartel number first.";
           return;
         }
         verifiedMap[userId] = true;
@@ -847,6 +894,7 @@
       } else if (action === "exit-room") {
         showScreen("cartel");
         renderCartels1To500();
+        syncCartelCountdown();
       } else if (action === "automark") {
         autoMarkEnabled = Boolean(arg);
         const cb = document.getElementById("automark-toggle-input");
@@ -931,11 +979,11 @@
 
     renderCartels1To500();
     updateBingoButtonState();
-    syncCountdownOnly();
-    pullCountdownStateFromFirebase();
-    setInterval(pullCountdownStateFromFirebase, 700);
+    syncCartelCountdown();
+    pullRoomFromFirebase();
+    setInterval(pullRoomFromFirebase, 600);
     setInterval(() => {
-      syncCountdownOnly();
+      syncCartelCountdown();
       if (document.getElementById("room-screen").style.display !== "none") {
         renderWhiteRoom();
       }
